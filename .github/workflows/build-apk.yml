@@ -1,0 +1,80 @@
+# Автосборка APK на серверах GitHub.
+# Запускается после каждого изменения в ветке main или вручную (Actions → Сборка APK → Run workflow).
+# Готовый файл появляется в разделе Releases, ссылка на последнюю версию всегда одна:
+# https://github.com/<имя>/<репозиторий>/releases/latest/download/muzei-rossii.apk
+
+name: Сборка APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Код
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Зависимости
+        run: npm ci
+
+      - name: Проверка типов
+        run: npx tsc --noEmit
+
+      - name: Генерация Android-проекта
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - name: Сборка APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Переименование
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/muzei-rossii.apk
+          ls -lh out
+
+      - name: Файл сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: muzei-rossii-${{ github.run_number }}
+          path: out/muzei-rossii.apk
+
+      - name: Публикация в Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Сборка ${{ github.run_number }}
+          body: |
+            Тестовая сборка приложения «Музеи России».
+            Коммит: ${{ github.sha }}
+            Установка: скачайте muzei-rossii.apk на Android и разрешите установку из этого источника.
+          files: out/muzei-rossii.apk
+          make_latest: true
