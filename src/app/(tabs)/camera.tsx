@@ -1,0 +1,184 @@
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Haptics from 'expo-haptics';
+import { router, useFocusEffect } from 'expo-router';
+import { Delete, ScanQrCode } from 'lucide-react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Btn, EmptyState, List, Row, Segmented, T, Thumb } from '@/components/ui';
+import { useCatalog, usePack } from '@/lib/content';
+import { exhibitById } from '@/lib/museum';
+import { useColors, useStore } from '@/lib/store';
+import { fonts, radius } from '@/theme';
+
+// Что зашито в QR: ссылка на экспонат (/e/музей/номер), на музей (/m/музей) или просто номер
+function parseCode(data: string): { museumId?: string; exhibitId?: string } | null {
+  const e = data.match(/\/e\/([\w-]+)\/(\w+)/);
+  if (e) return { museumId: e[1], exhibitId: e[2] };
+  const m = data.match(/\/m\/([\w-]+)/);
+  if (m) return { museumId: m[1] };
+  const n = data.match(/(\d{1,5})\s*$/);
+  return n ? { exhibitId: n[1] } : null;
+}
+
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
+
+export default function Camera() {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const { state, set } = useStore();
+  const { catalog } = useCatalog();
+  const museumId = state.lastMuseum;
+  const { pack } = usePack(museumId);
+  const [mode, setMode] = useState<'num' | 'qr'>('num');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [focused, setFocused] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, [])
+  );
+
+  const buzz = () => Platform.OS !== 'web' && Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+
+  const openCode = (raw: string) => {
+    const p = parseCode(raw);
+    if (!p) return;
+    if (p.museumId && !p.exhibitId) {
+      set({ lastMuseum: p.museumId });
+      router.push(`/museum/${p.museumId}?here=1`);
+      return;
+    }
+    const mid = p.museumId ?? museumId;
+    if (!mid || !p.exhibitId) return;
+    if (mid === museumId && pack && !exhibitById(pack, p.exhibitId)) {
+      setError(`Экспоната № ${p.exhibitId} нет в гиде. Проверьте номер на табличке.`);
+      buzz();
+      return;
+    }
+    setError('');
+    setCode('');
+    router.push(`/exhibit/${mid}/${p.exhibitId}`);
+  };
+
+  /* Камера без музея: номера на табличках свои в каждом музее */
+  if (!museumId) {
+    const connected = catalog?.museums.filter((m) => m.connected) ?? [];
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12, paddingHorizontal: 20 }}>
+        <T v="title">Камера</T>
+        <EmptyState icon={ScanQrCode} title="Сначала выберите музей" text="Номера на табличках свои в каждом музее. QR-код на входе в музей откроет его сам." />
+        <List>
+          {connected.map((m, i) => (
+            <Row key={m.id} title={m.name} sub={m.district} thumb={<Thumb museumId={m.id} />} onPress={() => set({ lastMuseum: m.id })} last={i === connected.length - 1} />
+          ))}
+        </List>
+      </View>
+    );
+  }
+
+  const found = pack && code ? exhibitById(pack, code) : undefined;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12 }}>
+      <View style={{ paddingHorizontal: 20 }}>
+        <Segmented
+          items={[
+            { id: 'num', title: 'Номер' },
+            { id: 'qr', title: 'QR-код' },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
+        <Pressable onPress={() => set({ lastMuseum: undefined })} hitSlop={6}>
+          <T v="small" color={c.text2} style={{ marginTop: 16, fontSize: 15 }}>
+            {pack?.museum.name ?? 'Музей'} · <T v="small" style={{ textDecorationLine: 'underline', fontSize: 15 }}>другой музей</T>
+          </T>
+        </Pressable>
+      </View>
+
+      {mode === 'num' ? (
+        <View style={{ flex: 1, paddingHorizontal: 20 }}>
+          <View style={{ marginTop: 10, height: 76, borderBottomWidth: 2, borderBottomColor: c.text, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <T style={{ fontFamily: fonts.bold, fontSize: 44, letterSpacing: 3, color: code ? c.text : c.line }}>{code || '000'}</T>
+            <T v="small" color={c.muted} style={{ flex: 1, textAlign: 'right', marginLeft: 12 }} numberOfLines={2}>
+              {found?.title ?? ''}
+            </T>
+          </View>
+          <T v="small" color={error ? c.danger : c.muted} style={{ minHeight: 38, marginTop: 8 }}>
+            {error || 'Номер написан на табличке у экспоната'}
+          </T>
+          <Btn title={found ? `Слушать № ${code}` : 'Открыть экспонат'} disabled={!code} onPress={() => openCode(code)} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {KEYS.map((k, i) => (
+              <Pressable
+                key={i}
+                disabled={!k}
+                accessibilityLabel={k === '⌫' ? 'Стереть' : k}
+                onPress={() => {
+                  setError('');
+                  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                  setCode((s) => (k === '⌫' ? s.slice(0, -1) : s.length < 5 ? s + k : s));
+                }}
+                style={({ pressed }) => ({
+                  width: '31.5%',
+                  height: 56,
+                  borderRadius: radius.m,
+                  backgroundColor: k ? (pressed ? c.line : c.surface2) : 'transparent',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                })}>
+                {k === '⌫' ? <Delete size={24} color={c.text} /> : <T style={{ fontFamily: fonts.semi, fontSize: 24 }}>{k}</T>}
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : (
+        <QrPane active={focused && mode === 'qr'} onCode={openCode} />
+      )}
+    </View>
+  );
+}
+
+function QrPane({ active, onCode }: { active: boolean; onCode: (s: string) => void }) {
+  const c = useColors();
+  const [permission, requestPermission] = useCameraPermissions();
+  const lock = useRef(false);
+  if (!permission) return null;
+  if (!permission.granted)
+    return (
+      <View style={{ padding: 20 }}>
+        <T v="body" color={c.text2}>
+          Чтобы считать QR-код у экспоната, разрешите доступ к камере. Снимки никуда не отправляются.
+        </T>
+        <Btn title="Разрешить камеру" style={{ marginTop: 16 }} onPress={requestPermission} />
+      </View>
+    );
+  return (
+    <View style={{ flex: 1, margin: 20, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: '#1A1A1A' }}>
+      {active && (
+        <CameraView
+          style={{ flex: 1 }}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={({ data }) => {
+            if (lock.current) return;
+            lock.current = true;
+            onCode(data);
+            setTimeout(() => (lock.current = false), 2000);
+          }}
+        />
+      )}
+      <View pointerEvents="none" style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 220, height: 220, borderRadius: 24, borderWidth: 3, borderColor: '#FFFFFF' }} />
+        <T v="small" color="#FFFFFF" style={{ marginTop: 14, textAlign: 'center', paddingHorizontal: 24 }}>
+          Код на входе откроет музей, код на табличке откроет экспонат
+        </T>
+      </View>
+    </View>
+  );
+}

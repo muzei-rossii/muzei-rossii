@@ -9,8 +9,8 @@ const manifest = {
   start_url: `${base}/`,
   scope: `${base}/`,
   display: 'standalone',
-  background_color: '#F3EFE6',
-  theme_color: '#17140F',
+  background_color: '#000000',
+  theme_color: '#000000',
   icons: [{ src: `${base}/apple-touch-icon.png`, sizes: '1024x1024', type: 'image/png', purpose: 'any' }],
 };
 fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
@@ -20,7 +20,7 @@ const tags = [
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="mobile-web-app-capable" content="yes">',
   '<meta name="apple-mobile-web-app-title" content="Музеи России">',
-  '<meta name="theme-color" content="#17140F">',
+  '<meta name="theme-color" content="#000000">',
 ].join('');
 const index = path.join(dir, 'index.html');
 const html = fs.readFileSync(index, 'utf8').replace('</head>', `${tags}</head>`);

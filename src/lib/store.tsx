@@ -1,54 +1,59 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useColorScheme } from 'react-native';
 
 import { Level } from '@/data/types';
+import { dark, light, Palette } from '@/theme';
 
 // Гостевой режим: всё хранится только на телефоне, без сервера.
-// Когда появятся аккаунты, эти данные можно будет перенести в профиль.
+// Когда появятся аккаунты, эти данные можно перенести в профиль.
+
+export type Progress = { tourId: string; index: number; title: string; updated: number };
+export type Download = { version: number; bytes: number; date: string };
+export type Favorite = { key: string; title: string; museumId: string; exhibitId?: string };
 
 export type State = {
   onboarded: boolean;
-  guestName: string;
+  city: string;
+  useLocation: boolean; // человек разрешил искать музеи рядом
   level: Level;
-  audience: string;
-  interests: string[];
-  minutes: number;
-  textScale: number; // 1 = обычный, 1.2 = крупный
-  speechRate: number;
-  seen: string[]; // открытые экспонаты
-  favorites: string[];
-  toursDone: string[];
-  quiz: Record<string, { score: number; total: number; date: string }>;
-  stamps: string[]; // музеи, где получен штамп
+  theme: 'dark' | 'light' | 'system';
+  largeText: boolean;
+  wifiOnly: boolean;
+  lastMuseum?: string; // для камеры: в каком музее вводить номер
+  progress: Record<string, Progress>; // museumId -> где остановился
+  favorites: Favorite[];
+  seen: string[]; // "museumId/exhibitId"
+  stamps: string[]; // музеи, где пройдена экскурсия
+  downloads: Record<string, Download>;
 };
 
 const DEFAULT: State = {
   onboarded: false,
-  guestName: 'Гость',
-  level: 'novice',
-  audience: 'Один',
-  interests: [],
-  minutes: 45,
-  textScale: 1,
-  speechRate: 1,
-  seen: [],
+  city: 'Москва',
+  useLocation: false,
+  level: 'long',
+  theme: 'dark',
+  largeText: false,
+  wifiOnly: true,
+  progress: {},
   favorites: [],
-  toursDone: [],
-  quiz: {},
+  seen: [],
   stamps: [],
+  downloads: {},
 };
 
-const KEY = 'muzei-rossii/state/v1';
+const KEY = 'muzei-rossii/state/v2';
 
 type Ctx = {
   state: State;
   ready: boolean;
   set: (patch: Partial<State>) => void;
-  markSeen: (id: string) => void;
-  toggleFavorite: (id: string) => void;
-  finishTour: (tourId: string, museumId: string) => void;
-  saveQuiz: (id: string, score: number, total: number) => void;
-  reset: () => void;
+  saveProgress: (museumId: string, p: Omit<Progress, 'updated'> | null) => void;
+  markSeen: (key: string) => void;
+  toggleFavorite: (f: Favorite) => void;
+  addStamp: (museumId: string) => void;
+  setDownload: (museumId: string, d: Download | null) => void;
 };
 
 const StoreContext = createContext<Ctx | null>(null);
@@ -72,47 +77,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const set = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
 
-  const markSeen = useCallback(
-    (id: string) => setState((s) => (s.seen.includes(id) ? s : { ...s, seen: [...s.seen, id] })),
-    []
-  );
-
-  const toggleFavorite = useCallback(
-    (id: string) =>
-      setState((s) => ({
-        ...s,
-        favorites: s.favorites.includes(id) ? s.favorites.filter((f) => f !== id) : [...s.favorites, id],
-      })),
-    []
-  );
-
-  const finishTour = useCallback(
-    (tourId: string, museumId: string) =>
-      setState((s) => ({
-        ...s,
-        toursDone: s.toursDone.includes(tourId) ? s.toursDone : [...s.toursDone, tourId],
-        stamps: s.stamps.includes(museumId) ? s.stamps : [...s.stamps, museumId],
-      })),
-    []
-  );
-
-  const saveQuiz = useCallback(
-    (id: string, score: number, total: number) =>
+  const saveProgress = useCallback(
+    (museumId: string, p: Omit<Progress, 'updated'> | null) =>
       setState((s) => {
-        const prev = s.quiz[id];
-        if (prev && prev.score >= score) return s;
-        const d = new Date();
-        const date = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
-        return { ...s, quiz: { ...s.quiz, [id]: { score, total, date } } };
+        const progress = { ...s.progress };
+        if (p) progress[museumId] = { ...p, updated: Date.now() };
+        else delete progress[museumId];
+        return { ...s, progress, lastMuseum: museumId };
       }),
     []
   );
 
-  const reset = useCallback(() => setState({ ...DEFAULT, onboarded: true }), []);
+  const markSeen = useCallback(
+    (key: string) => setState((s) => (s.seen.includes(key) ? s : { ...s, seen: [...s.seen, key] })),
+    []
+  );
+
+  const toggleFavorite = useCallback(
+    (f: Favorite) =>
+      setState((s) => ({
+        ...s,
+        favorites: s.favorites.some((x) => x.key === f.key) ? s.favorites.filter((x) => x.key !== f.key) : [...s.favorites, f],
+      })),
+    []
+  );
+
+  const addStamp = useCallback(
+    (museumId: string) => setState((s) => (s.stamps.includes(museumId) ? s : { ...s, stamps: [...s.stamps, museumId] })),
+    []
+  );
+
+  const setDownload = useCallback(
+    (museumId: string, d: Download | null) =>
+      setState((s) => {
+        const downloads = { ...s.downloads };
+        if (d) downloads[museumId] = d;
+        else delete downloads[museumId];
+        return { ...s, downloads };
+      }),
+    []
+  );
 
   const value = useMemo(
-    () => ({ state, ready, set, markSeen, toggleFavorite, finishTour, saveQuiz, reset }),
-    [state, ready, set, markSeen, toggleFavorite, finishTour, saveQuiz, reset]
+    () => ({ state, ready, set, saveProgress, markSeen, toggleFavorite, addStamp, setDownload }),
+    [state, ready, set, saveProgress, markSeen, toggleFavorite, addStamp, setDownload]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -122,4 +130,17 @@ export function useStore() {
   const ctx = useContext(StoreContext);
   if (!ctx) throw new Error('useStore вне StoreProvider');
   return ctx;
+}
+
+// Цвета текущей темы
+export function useColors(): Palette {
+  const { state } = useStore();
+  const system = useColorScheme();
+  if (state.theme === 'light') return light;
+  if (state.theme === 'system') return system === 'light' ? light : dark;
+  return dark;
+}
+
+export function useIsDark() {
+  return useColors() === dark;
 }

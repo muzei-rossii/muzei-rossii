@@ -34,6 +34,8 @@ jobs:
           CI: 1
           EXPO_BASE_URL: /${{ github.event.repository.name }}
       - run: node scripts/pwa.js site /${{ github.event.repository.name }}
+      - name: Данные музеев (каталог и папки музеев)
+        run: node scripts/content.js site/content
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

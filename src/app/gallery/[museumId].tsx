@@ -1,84 +1,69 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 
-import { ScreenPlaceholder } from '@/components/media';
-import { Chip, Screen, T } from '@/components/ui';
-import { exhibitsOf, HALLS } from '@/data/exhibits';
-import { PHOTOS } from '@/data/photos';
-import { useStore } from '@/lib/store';
-import { colors, fonts, space } from '@/theme';
+import { MiniPlayerDock } from '@/components/mini-player';
+import { Chips, Header, Loading, Screen, SearchField, T, Thumb } from '@/components/ui';
+import { Exhibit } from '@/data/types';
+import { usePack } from '@/lib/content';
+import { hallTitle } from '@/lib/museum';
+import { useColors } from '@/lib/store';
 
+// «Просто смотреть»: все экспонаты музея без экскурсии
 export default function Gallery() {
-  const { museumId, hall: hallParam } = useLocalSearchParams<{ museumId: string; hall?: string }>();
-  const [hall, setHall] = useState<string | null>(hallParam ?? null);
-  const [view, setView] = useState<'grid' | 'list'>('grid');
-  const { state } = useStore();
-  const items = exhibitsOf(museumId).filter((e) => (hall ? e.hall === hall : true));
+  const c = useColors();
+  const { museumId } = useLocalSearchParams<{ museumId: string }>();
+  const { pack } = usePack(museumId);
+  const [q, setQ] = useState('');
+  const [hall, setHall] = useState('all');
+
+  const list = useMemo(() => {
+    if (!pack) return [];
+    const query = q.trim().toLowerCase();
+    return pack.exhibits.filter(
+      (e) => (hall === 'all' || e.hall === hall) && (!query || e.id.startsWith(query) || e.title.toLowerCase().includes(query))
+    );
+  }, [pack, q, hall]);
+
+  if (!pack) return <Loading />;
+  const halls = pack.halls.filter((h) => pack.exhibits.some((e) => e.hall === h.id));
+  const cols: Exhibit[][] = [[], []];
+  list.forEach((e, i) => cols[i % 2].push(e));
 
   return (
-    <Screen
-      title="Галерея музея"
-      padded={false}
-      right={
-        <Pressable onPress={() => setView(view === 'grid' ? 'list' : 'grid')} hitSlop={10} accessibilityLabel="Вид">
-          <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={21} color={colors.ink} />
-        </Pressable>
-      }>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: space.l }}>
-        <Chip label="Все залы" on={!hall} onPress={() => setHall(null)} />
-        {HALLS.map((h) => (
-          <Chip key={h} label={h.replace(/^Зал (\d)\. /, '$1 · ')} on={hall === h} onPress={() => setHall(h)} />
+    <Screen header={<Header title={pack.museum.name} />} bottom={80} footer={<MiniPlayerDock />}>
+      <T v="title">Экспонаты</T>
+      <View style={{ marginTop: 14 }}>
+        <SearchField value={q} onChange={setQ} placeholder="Название или номер с таблички" />
+      </View>
+      {halls.length > 1 && (
+        <View style={{ marginTop: 12 }}>
+          <Chips items={[{ id: 'all', title: `Все · ${pack.exhibits.length}` }, ...halls.map((h) => ({ id: h.id, title: hallTitle(pack, h.id) ?? h.title }))]} value={hall} onChange={setHall} />
+        </View>
+      )}
+      <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
+        {cols.map((col, ci) => (
+          <View key={ci} style={{ flex: 1, gap: 14 }}>
+            {col.map((e, i) => {
+              const p = e.photos[0];
+              const h = p?.w && p?.h ? Math.min(240, Math.max(110, (170 * p.h) / p.w)) : (i + ci) % 2 ? 130 : 190;
+              return (
+                <Pressable key={e.id} accessibilityRole="button" onPress={() => router.push(`/exhibit/${museumId}/${e.id}`)} style={{ gap: 6 }}>
+                  <Thumb museumId={museumId} photo={p} w="100%" h={h} r={14} label={`№ ${e.id}`} />
+                  <T v="caption" style={{ fontSize: 14 }}>
+                    № {e.id} · {e.title}
+                  </T>
+                </Pressable>
+              );
+            })}
+          </View>
         ))}
-      </ScrollView>
-
-      {view === 'grid' ? (
-        <View style={st.grid}>
-          {items.map((e) => {
-            const photo = PHOTOS[e.id]?.[0];
-            const seen = state.seen.includes(e.id);
-            return (
-              <Pressable key={e.id} onPress={() => router.push(`/exhibit/${e.id}`)} style={st.cell}>
-                {photo ? <Image source={photo} style={{ width: '100%', aspectRatio: 1 }} contentFit="cover" /> : <ScreenPlaceholder label={e.id} height={150} />}
-                <View style={{ padding: 8 }}>
-                  <T v="bodyStrong" numberOfLines={2} style={{ fontSize: 14, lineHeight: 18 }}>
-                    {e.title}
-                  </T>
-                  <T v="caption" color={seen ? colors.ok : colors.muted}>
-                    {e.yearLabel}
-                    {seen ? ' · открыт' : ''}
-                  </T>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : (
-        <View style={{ paddingHorizontal: space.xl }}>
-          {items.map((e) => (
-            <Pressable key={e.id} onPress={() => router.push(`/exhibit/${e.id}`)} style={st.row}>
-              <T style={{ fontFamily: fonts.displayBlack, fontSize: 18, width: 50 }} color={colors.onAir}>
-                {e.id}
-              </T>
-              <View style={{ flex: 1 }}>
-                <T v="bodyStrong">{e.title}</T>
-                <T v="caption" color={colors.muted}>
-                  {e.yearLabel} · {e.hall.replace(/^Зал \d\. /, '')}
-                </T>
-              </View>
-              {state.seen.includes(e.id) ? <Ionicons name="checkmark" size={18} color={colors.ok} /> : null}
-            </Pressable>
-          ))}
-        </View>
+      </View>
+      {list.length === 0 && (
+        <T v="body" color={c.muted} style={{ marginTop: 20 }}>
+          Ничего не нашли. Номер написан на табличке рядом с экспонатом.
+        </T>
       )}
     </Screen>
   );
 }
-
-const st = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.l - 5 },
-  cell: { width: '50%', padding: 5 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
-});

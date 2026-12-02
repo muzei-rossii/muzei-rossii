@@ -1,63 +1,65 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router/tabs';
+import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
+import { Bookmark, House, LucideIcon, ScanQrCode, User } from 'lucide-react-native';
 import React from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fonts } from '@/theme';
+import { MiniPlayer } from '@/components/mini-player';
+import { T } from '@/components/ui';
+import { useColors } from '@/lib/store';
+import { radius } from '@/theme';
 
-type IconName = keyof typeof Ionicons.glyphMap;
+const ICONS: Record<string, { icon: LucideIcon; title: string }> = {
+  home: { icon: House, title: 'Главная' },
+  camera: { icon: ScanQrCode, title: 'Камера' },
+  mine: { icon: Bookmark, title: 'Мои' },
+  profile: { icon: User, title: 'Профиль' },
+};
 
-const icon =
-  (on: IconName, off: IconName) =>
-  ({ focused, color }: { focused: boolean; color: any }) => <Ionicons name={focused ? on : off} size={23} color={color} />;
-
-export default function TabsLayout() {
+// Своё нижнее меню: мини-плеер сверху, под ним 4 пункта
+function TabBar({ state, navigateToTab }: BottomTabBarProps) {
+  const c = useColors();
   const insets = useSafeAreaInsets();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.onAir,
-        tabBarInactiveTintColor: colors.ink,
-        tabBarStyle: {
-          backgroundColor: colors.paper,
-          borderTopColor: colors.ink,
-          borderTopWidth: 2,
-          height: 70 + insets.bottom,
-          paddingTop: 8,
-          paddingBottom: insets.bottom + 10,
-        },
-        tabBarLabelStyle: { fontFamily: fonts.bodySemi, fontSize: 11 },
-      }}>
-      <Tabs.Screen name="nearby" options={{ title: 'Рядом', tabBarIcon: icon('location', 'location-outline') }} />
-      <Tabs.Screen name="tours" options={{ title: 'Экскурсии', tabBarIcon: icon('headset', 'headset-outline') }} />
-      <Tabs.Screen
-        name="scan"
-        options={{
-          title: 'Номер',
-          tabBarIcon: ({ focused }) => (
-            <View
-              style={{
-                width: 38,
-                height: 38,
-                marginTop: -22,
-                marginBottom: 6,
-                borderRadius: 4,
-                backgroundColor: focused ? colors.onAir : colors.ink,
-                alignItems: 'center',
-                justifyContent: 'center',
-                transform: [{ rotate: '45deg' }],
-              }}>
-              <View style={{ transform: [{ rotate: '-45deg' }] }}>
-                <Ionicons name="keypad" size={18} color={colors.paper} />
+    <View style={{ backgroundColor: c.bg }}>
+      <MiniPlayer />
+      <View style={{ flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: c.line, paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
+        {state.routes.map((route, i) => {
+          const meta = ICONS[route.name];
+          if (!meta) return null;
+          const on = state.index === i;
+          const Icon = meta.icon;
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={meta.title}
+              onPress={() => {
+                if (!on) navigateToTab(route.key);
+              }}
+              style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+              <View style={{ width: 56, height: 30, borderRadius: radius.pill, backgroundColor: on ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon size={22} color={on ? c.onAccent : c.muted} strokeWidth={1.75} />
               </View>
-            </View>
-          ),
-        }}
-      />
-      <Tabs.Screen name="passport" options={{ title: 'Паспорт', tabBarIcon: icon('ribbon', 'ribbon-outline') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Профиль', tabBarIcon: icon('person', 'person-outline') }} />
+              <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: 12 }}>
+                {meta.title}
+              </T>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+export default function TabsLayout() {
+  return (
+    <Tabs tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="home" />
+      <Tabs.Screen name="camera" />
+      <Tabs.Screen name="mine" />
+      <Tabs.Screen name="profile" />
     </Tabs>
   );
 }

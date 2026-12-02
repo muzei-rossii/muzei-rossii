@@ -1,56 +1,111 @@
-export type Level = 'kid' | 'novice' | 'fan' | 'expert';
+// Формат данных платформы. Описание: content/README.md
+// Приложение ничего не знает о конкретных музеях: всё приходит из каталога и папок музеев.
 
-export const LEVELS: { id: Level; title: string; hint: string }[] = [
-  { id: 'kid', title: 'Для ребёнка', hint: 'Коротко, просто и с вопросами' },
-  { id: 'novice', title: 'Новичок', hint: 'Главное без терминов' },
-  { id: 'fan', title: 'Любитель', hint: 'Детали, имена, контекст эпохи' },
-  { id: 'expert', title: 'Знаток', hint: 'Техника, даты, источники' },
+export type Level = 'short' | 'long' | 'kid';
+
+export const LEVELS: { id: Level; title: string }[] = [
+  { id: 'short', title: 'Коротко' },
+  { id: 'long', title: 'Подробно' },
+  { id: 'kid', title: 'Детский' },
 ];
 
-export type Museum = {
+// Строка каталога: всё, что нужно для списка и карты, без экспонатов
+export type CatalogMuseum = {
   id: string;
   name: string;
-  short: string;
+  city: string;
+  district?: string;
   address: string;
   lat: number;
   lon: number;
-  pilot: boolean; // true = полный контент, false = «скоро»
-  about: string;
-  site?: string;
-  tags: string[];
+  connected: boolean; // есть ли у музея гид в приложении
+  about?: string;
+  tours?: number;
+  hasKids?: boolean;
+  packVersion?: number;
+  packBytes?: number; // размер для скачивания целиком
+  exhibitions?: { id: string; title: string; from?: string; to?: string; cover?: Photo }[]; // для главной и общего списка
 };
+
+export type Catalog = {
+  formatVersion: number;
+  updated: string;
+  museums: CatalogMuseum[];
+};
+
+export type Photo = { src: string; w?: number; h?: number; caption?: string };
 
 export type Exhibit = {
   id: string; // номер на табличке, его вводят на клавиатуре и кодируют в QR
-  museumId: string;
-  hall: string;
+  hall?: string; // id зала или ориентира
   title: string;
-  year: number; // для «нити времени»
-  yearLabel: string;
-  facts: { label: string; value: string }[];
-  text: Record<Level, string>;
-  question?: string; // вопрос для детского уровня
-  interests: string[];
-  photos: number; // сколько фото ожидается после оцифровки
-  draft: boolean; // текст черновой, требует сверки с фондами музея
+  year?: string;
+  facts?: { label: string; value: string }[];
+  photos: Photo[];
+  text: Partial<Record<Level, string>>;
+  audio?: Partial<Record<Level, string>>; // записи диктора, когда появятся
+  question?: string;
+  draft?: boolean; // текст черновой, ждёт сверки с музеем
 };
 
 export type Tour = {
   id: string;
-  museumId: string;
+  kind: 'overview' | 'theme' | 'exhibition';
   title: string;
-  subtitle: string;
+  subtitle?: string;
   minutes: number;
-  levels: Level[];
-  audience: string[];
-  interests: string[];
-  stops: string[]; // id экспонатов по порядку
-  quizId?: string;
+  stops: string[]; // номера экспонатов по порядку
+  kids?: boolean;
 };
 
-export type Quiz = {
+export type Exhibition = {
   id: string;
-  museumId: string;
   title: string;
-  questions: { q: string; options: string[]; correct: number; explain: string }[];
+  from?: string; // даты цифрами: 01.12.2026
+  to?: string;
+  about?: string;
+  cover?: Photo;
+  tourId?: string;
+  inTicket?: boolean;
 };
+
+export type Guide = {
+  about?: string;
+  phone?: string;
+  email?: string;
+  telegram?: string;
+  signupUrl?: string;
+  hours?: string;
+  slots?: { date: string; time: string; title: string; note?: string }[];
+};
+
+export type PackMuseum = {
+  id: string;
+  name: string;
+  city: string;
+  district?: string;
+  address: string;
+  lat: number;
+  lon: number;
+  about?: string;
+  hours?: string;
+  site?: string;
+  ticketsUrl?: string;
+  phone?: string;
+  cover?: Photo;
+  note?: string;
+};
+
+export type Pack = {
+  formatVersion: number;
+  version: number;
+  museum: PackMuseum;
+  guide?: Guide;
+  halls: { id: string; title: string }[];
+  exhibits: Exhibit[];
+  tours: Tour[];
+  exhibitions: Exhibition[];
+  quiz?: unknown;
+};
+
+export const SUPPORTED_FORMAT = 1;
