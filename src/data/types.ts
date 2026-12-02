@@ -25,6 +25,7 @@ export type CatalogMuseum = {
   packVersion?: number;
   packBytes?: number; // размер для скачивания целиком
   exhibitions?: { id: string; title: string; from?: string; to?: string; cover?: Photo }[]; // для главной и общего списка
+  exhibits?: { id: string; title: string }[]; // для поиска «Музей или экспонат», собирается скриптом
 };
 
 export type Catalog = {

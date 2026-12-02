@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Btn, Header, Loading, Screen, T } from '@/components/ui';
 import { usePack } from '@/lib/content';
@@ -9,6 +10,7 @@ import { useColors } from '@/lib/store';
 
 export default function Stops() {
   const c = useColors();
+  const insets = useSafeAreaInsets();
   const { museumId, tourId, i } = useLocalSearchParams<{ museumId: string; tourId: string; i?: string }>();
   const { pack } = usePack(museumId);
   const tour = pack ? tourById(pack, tourId) : undefined;
@@ -18,9 +20,9 @@ export default function Stops() {
   return (
     <Screen
       header={<Header title={`${tour.title} · ${tour.minutes} мин`} />}
-      bottom={110}
       footer={
-        <View style={{ position: 'absolute', left: 20, right: 20, bottom: 30 }}>
+        // Панель под списком, а не поверх него: последние остановки не закрываются
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 16, backgroundColor: c.bg, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: c.line }}>
           <Btn title="Выйти, место сохранится" kind="dark" onPress={() => router.dismissTo(`/museum/${museumId}?here=1`)} />
         </View>
       }>

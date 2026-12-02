@@ -30,7 +30,7 @@ export default function Home() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 10, paddingHorizontal: 20, paddingBottom: 32 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Город: ${state.city}. Сменить`} onPress={() => router.push('/museums')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Город: ${state.city}. Сменить`} onPress={() => router.push('/city')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44 }}>
           <MapPin size={18} color={c.text} />
           <T v="h3">{state.city}</T>
           <ChevronDown size={16} color={c.text} />

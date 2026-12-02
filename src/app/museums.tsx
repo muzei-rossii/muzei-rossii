@@ -6,7 +6,7 @@ import { MiniPlayerDock } from '@/components/mini-player';
 import { Chips, Header, List, Row, Screen, SearchField, Segmented, T, Thumb } from '@/components/ui';
 import { useCatalog } from '@/lib/content';
 import { formatDistance, useGeo, withDistance } from '@/lib/geo';
-import { audioguides, museumsWord } from '@/lib/museum';
+import { audioguides, museumsWord, norm } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
 
 type Filter = 'all' | 'guide' | 'kids' | 'saved';
@@ -24,11 +24,11 @@ export default function Museums() {
 
   const list = useMemo(() => {
     if (!catalog) return [];
-    const query = q.trim().toLowerCase();
+    const query = norm(q);
     return withDistance(catalog.museums, geo).filter(
       (m) =>
         m.city === state.city &&
-        (!query || m.name.toLowerCase().includes(query) || (m.district ?? '').toLowerCase().includes(query)) &&
+        (!query || norm(m.name).includes(query) || norm(m.district ?? '').includes(query)) &&
         (filter === 'all' ||
           (filter === 'guide' && m.connected) ||
           (filter === 'kids' && m.hasKids) ||
@@ -36,11 +36,22 @@ export default function Museums() {
     );
   }, [catalog, geo, q, filter, state.city, state.downloads]);
 
+  // Экспонаты ищем по названию и номеру с таблички
+  const exhibits = useMemo(() => {
+    const query = norm(q);
+    if (!catalog || !query) return [];
+    return catalog.museums
+      .filter((m) => m.city === state.city && m.connected)
+      .flatMap((m) => (m.exhibits ?? []).map((e) => ({ ...e, museum: m })))
+      .filter((e) => norm(e.title).includes(query) || e.id === query.replace(/^№\s*/, ''))
+      .slice(0, 20);
+  }, [catalog, q, state.city]);
+
   return (
     <Screen header={<Header title={state.city} />} bottom={80} footer={<MiniPlayerDock />}>
       <T v="title">Музеи</T>
       <View style={{ marginTop: 14 }}>
-        <SearchField value={q} onChange={setQ} placeholder="Название музея" autoFocus={focus === '1'} />
+        <SearchField value={q} onChange={setQ} placeholder="Музей или экспонат" autoFocus={focus === '1'} />
       </View>
       {cities.length > 1 && (
         <View style={{ marginTop: 12 }}>
@@ -69,9 +80,30 @@ export default function Museums() {
           onChange={(k) => k === 'map' && router.push('/map')}
         />
       </View>
-      <T v="small" color={c.muted} style={{ marginTop: 14 }}>
-        {geo.status === 'ok' ? 'Ближе всего' : 'По алфавиту'} · {museumsWord(list.length)}
-      </T>
+      {exhibits.length > 0 && (
+        <>
+          <T v="small" color={c.muted} style={{ marginTop: 14 }}>
+            Экспонаты
+          </T>
+          <List style={{ marginTop: 4, borderTopWidth: 0 }}>
+            {exhibits.map((e, i) => (
+              <Row
+                key={`${e.museum.id}/${e.id}`}
+                title={e.title}
+                sub={`№ ${e.id} · ${e.museum.name}`}
+                thumb={<Thumb museumId={e.museum.id} label={`№ ${e.id}`} />}
+                onPress={() => router.push(`/exhibit/${e.museum.id}/${e.id}`)}
+                last={i === exhibits.length - 1}
+              />
+            ))}
+          </List>
+        </>
+      )}
+      {(!q.trim() || list.length > 0) && (
+        <T v="small" color={c.muted} style={{ marginTop: 14 }}>
+          {q.trim() ? `Музеи · ${list.length}` : `${geo.status === 'ok' ? 'Ближе всего' : 'По алфавиту'} · ${museumsWord(list.length)}`}
+        </T>
+      )}
       <List style={{ marginTop: 4, borderTopWidth: 0 }}>
         {list.map((m, i) => (
           <Row
@@ -84,9 +116,9 @@ export default function Museums() {
           />
         ))}
       </List>
-      {catalog && list.length === 0 && (
+      {catalog && list.length === 0 && exhibits.length === 0 && (
         <T v="body" color={c.muted} style={{ marginTop: 20 }}>
-          Ничего не нашли. Попробуйте другое название или уберите фильтр.
+          Ничего не нашли. Попробуйте другое название, номер с таблички или уберите фильтр.
         </T>
       )}
     </Screen>

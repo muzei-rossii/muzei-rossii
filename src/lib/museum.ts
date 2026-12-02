@@ -50,3 +50,6 @@ export function today() {
   const d = new Date();
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
 }
+
+// Для поиска: без регистра и без разницы между е и ё
+export const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').trim();

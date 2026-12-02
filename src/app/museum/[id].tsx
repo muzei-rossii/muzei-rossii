@@ -8,7 +8,6 @@ import {
   Heart,
   Info,
   LayoutGrid,
-  MapPin,
   Navigation,
   ScanQrCode,
   Share2,
@@ -21,7 +20,7 @@ import { Alert, Linking, Platform, Pressable, ScrollView, Share, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MiniPlayerDock } from '@/components/mini-player';
-import { Btn, Card, EmptyState, goBack, IconBtn, List, Loading, Row, T, Thumb } from '@/components/ui';
+import { Btn, Card, EmptyState, goBack, IconBtn, List, Loading, Row, Segmented, T, Thumb } from '@/components/ui';
 import { downloadPack, forgetPack, formatBytes, removePack, SITE_URL, useCatalog, usePack } from '@/lib/content';
 import { formatDistance, openRoute, useGeo, withDistance } from '@/lib/geo';
 import { audioguides, today, tourById } from '@/lib/museum';
@@ -162,7 +161,15 @@ export default function MuseumScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollViewWithHero hero={hero}>
-        <T v="name" style={{ fontSize: 26 }}>
+        <Segmented<'home' | 'inside'>
+          items={[
+            { id: 'home', title: 'Смотрю из дома' },
+            { id: 'inside', title: 'Я в музее' },
+          ]}
+          value={inside ? 'inside' : 'home'}
+          onChange={(k) => setInside(k === 'inside')}
+        />
+        <T v="name" style={{ fontSize: 26, marginTop: 16 }}>
           {m.name}
         </T>
         <T v="body" color={c.text2} style={{ marginTop: 6 }}>
@@ -199,13 +206,21 @@ export default function MuseumScreen() {
               <Tile icon={ScanQrCode} title="Номер или QR" onPress={() => router.push('/camera')} />
               <Tile icon={LayoutGrid} title="Экспонаты" onPress={() => router.push(`/gallery/${id}`)} />
             </View>
+            {(exhibitions.length > 0 || guide) && (
             <List style={{ marginTop: 12 }}>
-              {exhibitions.map((x) => (
-                <Row key={x.id} icon={Frame} title={x.title} sub={x.to ? `до ${x.to}` : undefined} onPress={() => router.push(`/exhibition/${id}/${x.id}`)} />
+              {exhibitions.map((x, n) => (
+                <Row
+                  key={x.id}
+                  icon={Frame}
+                  title={x.title}
+                  sub={x.to ? `до ${x.to}` : undefined}
+                  onPress={() => router.push(`/exhibition/${id}/${x.id}`)}
+                  last={!guide && n === exhibitions.length - 1}
+                />
               ))}
-              {guide && <Row icon={Users} title="Живой гид" sub="Экскурсии с сотрудником" onPress={() => router.push(`/guide/${id}`)} />}
-              <Row icon={MapPin} title="Я смотрю из дома" sub="Показать музей полностью" onPress={() => setInside(false)} last />
+              {guide && <Row icon={Users} title="Живой гид" sub="Экскурсии с сотрудником" onPress={() => router.push(`/guide/${id}`)} last />}
             </List>
+            )}
           </>
         ) : (
           <>
@@ -230,7 +245,6 @@ export default function MuseumScreen() {
               <Row icon={Navigation} title="Как добраться" sub={m.address} onPress={() => openRoute(m.lat, m.lon)} right={null} />
               {m.ticketsUrl && <Row icon={ExternalLink} title="Билеты" sub="На сайте музея" onPress={() => Linking.openURL(m.ticketsUrl!)} right={null} />}
               {m.site && !m.ticketsUrl && <Row icon={ExternalLink} title="Сайт музея" sub={m.site.replace(/^https?:\/\//, '')} onPress={() => Linking.openURL(m.site!)} right={null} />}
-              <Row icon={ScanQrCode} title="Я уже в музее" sub="Включить режим посетителя" onPress={() => setInside(true)} last />
             </List>
             {m.about ? (
               <T v="body" color={c.text2} style={{ marginTop: 18 }}>
