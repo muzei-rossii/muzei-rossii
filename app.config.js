@@ -1,9 +1,46 @@
-// Добавляет к app.json адрес веб-версии на GitHub Pages (например /muzei-rossii).
-// Для APK не влияет ни на что.
-module.exports = ({ config }) => ({
-  ...config,
-  experiments: {
-    ...config.experiments,
-    ...(process.env.EXPO_BASE_URL ? { baseUrl: process.env.EXPO_BASE_URL } : {}),
-  },
-});
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// Стабильная версия native-слоя: изменения зависимостей/конфигурации
+// создают другой runtime, обычные правки экранов — нет.
+function runtimeVersion() {
+  const hash = crypto.createHash('sha256');
+  for (const file of ['package-lock.json', 'app.json', 'app.config.js']) {
+    hash.update(fs.readFileSync(path.join(__dirname, file)));
+  }
+  return 'native-' + hash.digest('hex').slice(0, 24);
+}
+
+module.exports = ({ config }) => {
+  const projectId = process.env.EXPO_PROJECT_ID?.trim();
+  if (projectId && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(projectId)) {
+    throw new Error('EXPO_PROJECT_ID должен быть UUID проекта Expo');
+  }
+  const versionCode = Number(process.env.MUZEI_ANDROID_VERSION_CODE);
+  return {
+    ...config,
+    android: {
+      ...config.android,
+      ...(Number.isInteger(versionCode) && versionCode > 0 ? { versionCode } : {}),
+    },
+    runtimeVersion: runtimeVersion(),
+    updates: projectId ? {
+      enabled: true,
+      url: `https://u.expo.dev/${projectId}`,
+      requestHeaders: { 'expo-channel-name': process.env.EXPO_UPDATE_CHANNEL || 'pilot' },
+      checkAutomatically: 'ON_LOAD',
+      fallbackToCacheTimeout: 0,
+    } : { enabled: false },
+    extra: {
+      ...config.extra,
+      ...(projectId ? { eas: { projectId } } : {}),
+      contentUrl: process.env.MUZEI_CONTENT_URL || 'https://muzei-rossii.github.io/muzei-rossii/content',
+      siteUrl: process.env.MUZEI_SITE_URL || 'https://muzei-rossii.github.io/muzei-rossii',
+    },
+    experiments: {
+      ...config.experiments,
+      ...(process.env.EXPO_BASE_URL ? { baseUrl: process.env.EXPO_BASE_URL } : {}),
+    },
+  };
+};

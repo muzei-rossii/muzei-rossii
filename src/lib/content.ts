@@ -7,6 +7,7 @@
 // 3. Кэш (то, что человек уже открывал).
 // 4. Встроенная копия (только пилотный музей, чтобы демо работало всегда).
 
+import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { Directory, File, Paths } from 'expo-file-system';
 import { useCallback, useEffect, useState } from 'react';
@@ -16,8 +17,8 @@ import { Catalog, Pack, Photo } from '@/data/types';
 
 import { isCatalog, isPack } from '@/data/validate';
 
-export const CONTENT_URL = 'https://muzei-rossii.github.io/muzei-rossii/content';
-export const SITE_URL = 'https://muzei-rossii.github.io/muzei-rossii';
+export const CONTENT_URL = String(Constants.expoConfig?.extra?.contentUrl ?? 'https://muzei-rossii.github.io/muzei-rossii/content').replace(/\/$/, '');
+export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl ?? 'https://muzei-rossii.github.io/muzei-rossii').replace(/\/$/, '');
 
 const BUNDLED_CATALOG: Catalog = require('../../content/catalog.json');
 const BUNDLED_PACKS: Record<string, Pack> = {

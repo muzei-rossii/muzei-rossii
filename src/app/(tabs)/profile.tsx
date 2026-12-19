@@ -4,6 +4,7 @@ import React from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppUpdate } from '@/components/app-update';
 import { List, Row, Section, Segmented, T, Toggle } from '@/components/ui';
 import { Level, LEVELS } from '@/data/types';
 import { CONTENT_URL, useCatalog } from '@/lib/content';
@@ -63,6 +64,8 @@ export default function Profile() {
         <Toggle title="Скачивать только по Wi-Fi" value={state.wifiOnly} onChange={(wifiOnly) => set({ wifiOnly })} />
         <Toggle title="Искать музеи рядом" value={state.useLocation} onChange={async (on) => set({ useLocation: on ? await locate(true) : false })} />
       </View>
+
+      <AppUpdate />
 
       <T v="small" color={c.muted} style={{ marginTop: 24 }}>
         Музеи России · версия {Constants.expoConfig?.version ?? '0.2.0'}

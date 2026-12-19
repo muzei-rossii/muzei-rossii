@@ -48,3 +48,10 @@ example
 
 # Локальная веб-сборка
 site/
+
+# Credentials (never commit)
+*.keystore
+*.jks.base64
+.env
+.env.*
+!.env.example

@@ -7,7 +7,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Btn, EmptyState, List, Row, Segmented, T, Thumb } from '@/components/ui';
-import { useCatalog, usePack } from '@/lib/content';
+import { SITE_URL, useCatalog, usePack } from '@/lib/content';
 import { exhibitById } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
 import { fonts, radius } from '@/theme';
@@ -38,7 +38,7 @@ export default function Camera() {
   const buzz = () => Platform.OS !== 'web' && Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
 
   const openCode = (raw: string) => {
-    const p = parseCode(raw);
+    const p = parseCode(raw, SITE_URL);
     const fail = (message: string) => { setError(message); buzz(); };
     if (!p) return fail('Это не QR-код музея. Попробуйте другой код.');
     if (p.museumId && catalog && !catalog.museums.some((m) => m.id === p.museumId && m.connected)) return fail('Музей не подключён к гиду.');

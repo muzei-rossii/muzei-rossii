@@ -39,6 +39,7 @@ test('Локальные URI допустимы только для скачан
 test('QR открывает музей или экспонат без предварительного выбора музея', () => {
   assert.deepEqual(parseCode('https://muzei-rossii.github.io/muzei-rossii/m/tv'), { museumId: 'tv' });
   assert.deepEqual(parseCode('https://muzei-rossii.github.io/muzei-rossii/e/tv/105'), { museumId: 'tv', exhibitId: '105' });
+  assert.deepEqual(parseCode('https://museum.example/e/tv/105', 'https://museum.example'), { museumId: 'tv', exhibitId: '105' });
   assert.deepEqual(parseCode('105'), { exhibitId: '105' });
   assert.deepEqual(parseCode('muzei://exhibit/105'), { exhibitId: '105' });
 });
