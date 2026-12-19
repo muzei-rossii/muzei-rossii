@@ -19,6 +19,7 @@ export type State = {
   level: Level;
   theme: 'dark' | 'light' | 'system';
   largeText: boolean;
+  speechRate: number;
   wifiOnly: boolean;
   lastMuseum?: string; // для камеры: в каком музее вводить номер
   progress: Record<string, Progress>; // museumId -> где остановился
@@ -35,6 +36,7 @@ const DEFAULT: State = {
   level: 'long',
   theme: 'dark',
   largeText: false,
+  speechRate: 1,
   wifiOnly: true,
   progress: {},
   favorites: [],

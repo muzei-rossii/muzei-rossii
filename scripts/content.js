@@ -6,12 +6,14 @@
 
 const fs = require('fs');
 const path = require('path');
+const { isCatalog, isPack } = require('../src/data/validate.ts');
 
 const ROOT = path.join(__dirname, '..', 'content');
 const out = process.argv[2];
 const catalogFile = path.join(ROOT, 'catalog.json');
 const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'));
 const errors = [];
+if (!isCatalog(catalog)) throw new Error('Некорректная структура каталога');
 
 function dirSize(dir) {
   let n = 0;
@@ -30,11 +32,18 @@ for (const m of catalog.museums) {
     continue;
   }
   const pack = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const ids = new Set(pack.exhibits.map((e) => e.id));
-  for (const t of pack.tours) for (const s of t.stops) if (!ids.has(s)) errors.push(`${m.id}: в экскурсии «${t.title}» нет экспоната № ${s}`);
-  for (const e of pack.exhibits) {
-    if (!e.text || !(e.text.short || e.text.long)) errors.push(`${m.id}: у № ${e.id} нет текста`);
-    for (const p of e.photos || []) if (!/^https?:/.test(p.src) && !fs.existsSync(path.join(dir, p.src))) errors.push(`${m.id}: нет файла ${p.src}`);
+  if (!isPack(pack, m.id)) {
+    errors.push(`${m.id}: некорректная структура пакета, формат или ссылки на экспонаты и залы`);
+    continue;
+  }
+  const sources = [
+    pack.museum.cover?.src,
+    ...pack.exhibits.flatMap((e) => [...e.photos.map((p) => p.src), ...Object.values(e.audio ?? {})]),
+    ...pack.exhibitions.map((x) => x.cover?.src),
+  ].filter(Boolean);
+  for (const src of sources) {
+    if (!/^https?:/.test(src) && (!fs.existsSync(path.join(dir, src)) || !fs.statSync(path.join(dir, src)).isFile()))
+      errors.push(`${m.id}: нет медиафайла ${src}`);
   }
   m.connected = true;
   m.packVersion = pack.version;

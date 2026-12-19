@@ -1,10 +1,11 @@
+import { PackUnavailable } from '@/components/pack-unavailable';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Info } from 'lucide-react-native';
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Btn, EmptyState, goBack, IconBtn, List, Loading, Row, T, Thumb } from '@/components/ui';
+import { Btn, EmptyState, goBack, IconBtn, List, Row, T, Thumb } from '@/components/ui';
 import { usePack } from '@/lib/content';
 import { tourById } from '@/lib/museum';
 import { useColors } from '@/lib/store';
@@ -13,8 +14,8 @@ export default function ExhibitionScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { museumId, id } = useLocalSearchParams<{ museumId: string; id: string }>();
-  const { pack } = usePack(museumId);
-  if (!pack) return <Loading />;
+  const { pack, loading, reload } = usePack(museumId);
+  if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
   const x = pack.exhibitions.find((e) => e.id === id);
   const tour = x ? tourById(pack, x.tourId) : undefined;
 

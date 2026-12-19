@@ -1,3 +1,4 @@
+import { useStore } from '@/lib/store';
 import * as Speech from 'expo-speech';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -38,7 +39,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [index, setIndex] = useState(0);
-  const [rate, setRate] = useState(1);
+  const { state, set } = useStore();
+  const rate = [0.75, 1, 1.25, 1.5, 2].includes(state.speechRate) ? state.speechRate : 1;
+  const setRate = useCallback((r: number) => {
+    if ([0.75, 1, 1.25, 1.5, 2].includes(r)) set({ speechRate: r });
+  }, [set]);
+  const rateRef = useRef(rate);
+  rateRef.current = rate;
   const parts = useRef<string[]>([]);
   const session = useRef(0); // защита от «хвостов» прошлого рассказа
   const onEnd = useRef<(() => void) | null>(null);
@@ -56,8 +63,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       Speech.speak(parts.current[i], {
         language: 'ru-RU',
         rate: r,
-        onDone: () => speakFrom(i + 1, sid, r),
-        onError: () => setPlaying(false),
+        onDone: () => speakFrom(i + 1, sid, rateRef.current),
+        onError: () => { if (sid === session.current) setPlaying(false); },
       });
     },
     []
@@ -104,7 +111,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({ track, playing, progress, rate, play, toggle, close, setRate, onEnd }),
-    [track, playing, progress, rate, play, toggle, close]
+    [track, playing, progress, rate, play, toggle, close, setRate]
   );
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }

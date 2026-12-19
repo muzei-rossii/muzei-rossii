@@ -12,7 +12,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { Catalog, Pack, Photo, SUPPORTED_FORMAT } from '@/data/types';
+import { Catalog, Pack, Photo } from '@/data/types';
+
+import { isCatalog, isPack } from '@/data/validate';
 
 export const CONTENT_URL = 'https://muzei-rossii.github.io/muzei-rossii/content';
 export const SITE_URL = 'https://muzei-rossii.github.io/muzei-rossii';
@@ -82,12 +84,12 @@ function cacheWrite(name: string, data: unknown) {
 export async function loadCatalog(): Promise<{ data: Catalog; source: Source }> {
   try {
     const data = await fetchJson<Catalog>(`${CONTENT_URL}/catalog.json`);
-    if (data.formatVersion > SUPPORTED_FORMAT) throw new Error('format');
+    if (!isCatalog(data)) throw new Error('Некорректный каталог');
     cacheWrite('catalog.json', data);
     return { data, source: 'network' };
   } catch {
     const cached = await cacheRead<Catalog>('catalog.json');
-    if (cached) return { data: cached, source: 'cache' };
+    if (isCatalog(cached)) return { data: cached, source: 'cache' };
     return { data: BUNDLED_CATALOG, source: 'bundled' };
   }
 }
@@ -98,31 +100,49 @@ function museumDir(id: string) {
   return new Directory(Paths.document, 'museums', id);
 }
 
-export function isDownloaded(id: string) {
-  if (isWeb) return false;
+// Каждое скачивание пишет в новую папку. Маркер готовности — валидный pack.json.
+function packDirs(id: string): Directory[] {
   try {
-    return new File(museumDir(id), 'pack.json').exists;
+    const root = museumDir(id);
+    if (!root.exists) return [];
+    const versions = root.list().filter((d): d is Directory => d instanceof Directory && /^download-\d+-[a-z0-9]+$/.test(d.name));
+    return [...versions.sort((a, b) => b.name.localeCompare(a.name)), root];
   } catch {
-    return false;
+    return [];
   }
 }
 
-export async function loadPack(id: string): Promise<{ data: Pack; source: Source } | null> {
-  if (isDownloaded(id)) {
+export function isDownloaded(id: string) {
+  if (isWeb) return false;
+  return packDirs(id).some((d) => new File(d, 'pack.json').exists);
+}
+
+async function readDownloaded(id: string): Promise<Pack | null> {
+  if (isWeb) return null;
+  for (const dir of packDirs(id)) {
     try {
-      const data = JSON.parse(await new File(museumDir(id), 'pack.json').text()) as Pack;
-      return { data, source: 'offline' };
+      const file = new File(dir, 'pack.json');
+      if (!file.exists) continue;
+      const data: unknown = JSON.parse(await file.text());
+      if (isPack(data, id, true)) return data;
     } catch {}
   }
+  return null;
+}
+
+export async function loadPack(id: string): Promise<{ data: Pack; source: Source } | null> {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id) || ['constructor', 'prototype', '__proto__'].includes(id)) return null;
+  const downloaded = await readDownloaded(id);
+  if (downloaded) return { data: downloaded, source: 'offline' };
   try {
     const data = await fetchJson<Pack>(`${CONTENT_URL}/museums/${id}/pack.json`);
-    if (data.formatVersion > SUPPORTED_FORMAT) throw new Error('format');
+    if (!isPack(data, id)) throw new Error('Некорректные данные музея');
     cacheWrite(`pack-${id}.json`, data);
     return { data, source: 'network' };
   } catch {
     const cached = await cacheRead<Pack>(`pack-${id}.json`);
-    if (cached) return { data: cached, source: 'cache' };
-    if (BUNDLED_PACKS[id]) return { data: BUNDLED_PACKS[id], source: 'bundled' };
+    if (isPack(cached, id)) return { data: cached, source: 'cache' };
+    if (Object.prototype.hasOwnProperty.call(BUNDLED_PACKS, id)) return { data: BUNDLED_PACKS[id], source: 'bundled' };
     return null;
   }
 }
@@ -142,51 +162,80 @@ export function prefetchPhotos(museumId: string, photos: (Photo | undefined)[]) 
 
 /* ---------- Скачивание для офлайна ---------- */
 
-export async function downloadPack(id: string, onProgress?: (done: number, total: number) => void) {
-  if (isWeb) throw new Error('В браузере музей скачать нельзя, это работает в приложении для Android.');
-  const pack = await fetchJson<Pack>(`${CONTENT_URL}/museums/${id}/pack.json`, 15000);
-  const dir = museumDir(id);
-  if (dir.exists) dir.delete();
-  dir.create({ intermediates: true });
-  const media = new Directory(dir, 'media');
-  media.create();
+const downloading = new Set<string>();
 
-  // Все файлы, которые нужны музею: фото экспонатов, обложки, аудио
-  const jobs: { get: () => string | undefined; put: (uri: string) => void }[] = [];
-  const addPhoto = (p?: Photo) => p && jobs.push({ get: () => photoUri(id, p), put: (u) => (p.src = u) });
-  addPhoto(pack.museum.cover);
-  pack.exhibits.forEach((e) => {
-    e.photos.forEach(addPhoto);
-    Object.entries(e.audio ?? {}).forEach(([lvl, src]) => {
-      if (src)
-        jobs.push({
+export async function downloadPack(id: string, onProgress?: (done: number, total: number) => void, minVersion?: number) {
+  if (isWeb) throw new Error('В браузере музей скачать нельзя, это работает в приложении для Android.');
+  if (downloading.has(id)) throw new Error('Музей уже скачивается');
+  downloading.add(id);
+  let dir: Directory | undefined;
+  try {
+    const pack = await fetchJson<Pack>(`${CONTENT_URL}/museums/${id}/pack.json`, 15000);
+    if (!isPack(pack, id)) throw new Error('Некорректные данные музея');
+    if (minVersion && pack.version < minVersion) throw new Error('Новая версия ещё не опубликована. Попробуйте позже.');
+    const root = museumDir(id);
+    root.create({ intermediates: true, idempotent: true });
+    dir = new Directory(root, `download-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+    dir.create();
+    const media = new Directory(dir, 'media');
+    media.create();
+
+    const jobs: { get: () => string | undefined; put: (uri: string) => void }[] = [];
+    const addPhoto = (p?: Photo) => p && jobs.push({ get: () => photoUri(id, p), put: (u) => (p.src = u) });
+    addPhoto(pack.museum.cover);
+    pack.exhibits.forEach((e) => {
+      e.photos.forEach(addPhoto);
+      Object.entries(e.audio ?? {}).forEach(([lvl, src]) => {
+        if (src) jobs.push({
           get: () => (/^https?:/.test(src) ? src : `${CONTENT_URL}/museums/${id}/${src}`),
           put: (u) => ((e.audio as Record<string, string>)[lvl] = u),
         });
+      });
     });
-  });
-  pack.exhibitions.forEach((x) => addPhoto(x.cover));
+    pack.exhibitions.forEach((x) => addPhoto(x.cover));
 
-  let bytes = 0;
-  for (let i = 0; i < jobs.length; i++) {
-    onProgress?.(i, jobs.length);
-    const url = jobs[i].get();
-    if (!url) continue;
-    const file = await File.downloadFileAsync(url, media, { idempotent: true });
-    bytes += file.size ?? 0;
-    jobs[i].put(file.uri);
+    let bytes = 0;
+    for (let i = 0; i < jobs.length; i++) {
+      onProgress?.(i, jobs.length + 1);
+      const url = jobs[i].get();
+      if (!url) throw new Error('Нет адреса медиафайла');
+      const ext = url.split(/[?#]/)[0].match(/\.([a-z0-9]{1,8})$/i)?.[1] ?? 'bin';
+      const file = await File.downloadFileAsync(url, new File(media, `${i}.${ext}`));
+      if (!file.exists || !file.size) throw new Error('Не удалось скачать медиафайл');
+      bytes += file.size;
+      jobs[i].put(file.uri);
+    }
+    const packFile = new File(dir, 'pack.json');
+    const raw = JSON.stringify(pack);
+    // Пакет виден загрузчику лишь после скачивания всех файлов и записи JSON.
+    packFile.create();
+    packFile.write(raw);
+    bytes += packFile.size ?? raw.length;
+    onProgress?.(jobs.length + 1, jobs.length + 1);
+
+    // Сохраняем ещё одну готовую версию для открытых экранов. Старые
+    // незавершённые загрузки чистим только после успешной записи.
+    const versions = packDirs(id).filter((d) => d.uri !== root.uri && d.uri !== dir?.uri);
+    let kept = false;
+    for (const old of versions) {
+      try {
+        const f = new File(old, 'pack.json');
+        if (!kept && f.exists && isPack(JSON.parse(await f.text()), id, true)) { kept = true; continue; }
+        old.delete();
+      } catch {}
+    }
+    return { version: pack.version, bytes };
+  } catch (error) {
+    try { if (dir?.exists) dir.delete(); } catch {}
+    throw error;
+  } finally {
+    downloading.delete(id);
   }
-  const packFile = new File(dir, 'pack.json');
-  packFile.create();
-  const raw = JSON.stringify(pack);
-  packFile.write(raw);
-  bytes += raw.length;
-  onProgress?.(jobs.length, jobs.length);
-  return { version: pack.version, bytes };
 }
 
 export function removePack(id: string) {
   if (isWeb) return;
+  if (downloading.has(id)) throw new Error('Дождитесь окончания загрузки');
   const dir = museumDir(id);
   if (dir.exists) dir.delete();
 }
@@ -199,55 +248,64 @@ export function formatBytes(b?: number) {
 
 /* ---------- Хуки для экранов ---------- */
 
-let catalogMemo: { data: Catalog; source: Source } | null = null;
-let catalogPromise: Promise<{ data: Catalog; source: Source }> | null = null;
+type CatalogResult = { data: Catalog; source: Source };
+let catalogMemo: CatalogResult | null = null;
+let catalogPromise: Promise<CatalogResult> | null = null;
+let catalogFetchedAt = 0;
+const catalogListeners = new Set<(r: CatalogResult) => void>();
+
+function refreshCatalog() {
+  if (catalogPromise) return catalogPromise;
+  catalogPromise = loadCatalog().then((r) => {
+    catalogMemo = r;
+    catalogFetchedAt = Date.now();
+    catalogListeners.forEach((listen) => listen(r));
+    return r;
+  }).finally(() => { catalogPromise = null; });
+  return catalogPromise;
+}
 
 export function useCatalog() {
   const [res, setRes] = useState(catalogMemo);
-  const reload = useCallback(() => {
-    catalogPromise = loadCatalog();
-    catalogPromise.then((r) => {
-      catalogMemo = r;
-      setRes(r);
-    });
-  }, []);
+  const reload = useCallback(() => { void refreshCatalog(); }, []);
   useEffect(() => {
-    if (catalogMemo) return;
-    if (!catalogPromise) catalogPromise = loadCatalog();
-    catalogPromise.then((r) => {
-      catalogMemo = r;
-      setRes(r);
-    });
-  }, []);
+    catalogListeners.add(setRes);
+    if (catalogMemo) setRes(catalogMemo);
+    if (!catalogMemo || Date.now() - catalogFetchedAt > 60_000) reload();
+    return () => { catalogListeners.delete(setRes); };
+  }, [reload]);
   return { catalog: res?.data ?? null, source: res?.source, reload };
 }
 
-const packMemo: Record<string, { data: Pack; source: Source } | null> = {};
+type PackResult = { data: Pack; source: Source } | null;
+const packMemo = new Map<string, PackResult>();
 
 export function usePack(id?: string) {
-  const [res, setRes] = useState(id ? packMemo[id] : undefined);
-  const [loading, setLoading] = useState(!res);
+  const [snapshot, setSnapshot] = useState<{ id?: string; res?: PackResult; loading: boolean }>({ id, res: id ? packMemo.get(id) : undefined, loading: !!id && !packMemo.has(id) });
+  const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => {
-    if (!id) return;
-    setLoading(true);
-    loadPack(id).then((r) => {
-      packMemo[id] = r;
-      setRes(r);
-      setLoading(false);
-    });
+    if (id) packMemo.delete(id);
+    setAttempt((n) => n + 1);
   }, [id]);
   useEffect(() => {
-    if (!id) return;
-    if (packMemo[id] !== undefined) {
-      setRes(packMemo[id]);
-      setLoading(false);
-      return;
-    }
-    reload();
-  }, [id, reload]);
-  return { pack: res?.data ?? null, source: res?.source, loading, reload };
+    if (!id) { setSnapshot({ id, loading: false }); return; }
+    const cached = packMemo.get(id);
+    if (cached) { setSnapshot({ id, res: cached, loading: false }); return; }
+    let active = true;
+    setSnapshot({ id, loading: true });
+    loadPack(id).then((r) => {
+      if (!active) return;
+      packMemo.set(id, r);
+      setSnapshot({ id, res: r, loading: false });
+    }).catch(() => {
+      if (active) setSnapshot({ id, res: null, loading: false });
+    });
+    return () => { active = false; };
+  }, [id, attempt]);
+  const res = snapshot.id === id ? snapshot.res : undefined;
+  return { pack: res?.data ?? null, source: res?.source, loading: snapshot.id === id ? snapshot.loading : !!id, reload };
 }
 
 export function forgetPack(id: string) {
-  delete packMemo[id];
+  packMemo.delete(id);
 }

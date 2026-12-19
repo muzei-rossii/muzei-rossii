@@ -1,9 +1,10 @@
+import { PackUnavailable } from '@/components/pack-unavailable';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Btn, Header, Loading, Screen, T } from '@/components/ui';
+import { Btn, Header, Screen, T } from '@/components/ui';
 import { usePack } from '@/lib/content';
 import { exhibitById, hallTitle, tourById, tourMinutesLeft } from '@/lib/museum';
 import { useColors } from '@/lib/store';
@@ -12,9 +13,10 @@ export default function Stops() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { museumId, tourId, i } = useLocalSearchParams<{ museumId: string; tourId: string; i?: string }>();
-  const { pack } = usePack(museumId);
+  const { pack, loading, reload } = usePack(museumId);
   const tour = pack ? tourById(pack, tourId) : undefined;
-  if (!pack || !tour) return <Loading />;
+  if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
+  if (!tour) return <PackUnavailable loading={false} reload={reload} title="Экскурсия недоступна" />;
   const cur = Number(i ?? 0);
 
   return (

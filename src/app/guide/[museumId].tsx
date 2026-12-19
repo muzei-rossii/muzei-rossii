@@ -1,9 +1,10 @@
+import { PackUnavailable } from '@/components/pack-unavailable';
 import { useLocalSearchParams } from 'expo-router';
 import { Clock, ExternalLink, Mail, Phone, Send } from 'lucide-react-native';
 import React from 'react';
 import { Linking } from 'react-native';
 
-import { Btn, Header, List, Loading, Row, Screen, Section, T } from '@/components/ui';
+import { Btn, Header, List, Row, Screen, Section, T } from '@/components/ui';
 import { usePack } from '@/lib/content';
 import { useColors } from '@/lib/store';
 
@@ -11,8 +12,8 @@ import { useColors } from '@/lib/store';
 export default function GuideScreen() {
   const c = useColors();
   const { museumId } = useLocalSearchParams<{ museumId: string }>();
-  const { pack } = usePack(museumId);
-  if (!pack) return <Loading />;
+  const { pack, loading, reload } = usePack(museumId);
+  if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
   const g = pack.guide;
   if (!g) return <Screen header={<Header title={pack.museum.name} />}><T v="title">Живой гид</T><T v="body" color={c.muted} style={{ marginTop: 12 }}>Музей пока не рассказал о живых гидах.</T></Screen>;
 
