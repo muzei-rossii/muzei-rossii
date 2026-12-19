@@ -13,13 +13,14 @@ function runtimeVersion() {
 }
 
 module.exports = ({ config }) => {
-  const projectId = process.env.EXPO_PROJECT_ID?.trim();
+  const projectId = process.env.EXPO_PROJECT_ID?.trim() || '969ebbd4-9d2d-4097-b1db-54baa493cf22';
   if (projectId && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(projectId)) {
     throw new Error('EXPO_PROJECT_ID должен быть UUID проекта Expo');
   }
   const versionCode = Number(process.env.MUZEI_ANDROID_VERSION_CODE);
   return {
     ...config,
+    owner: 'romans-best-team',
     android: {
       ...config.android,
       ...(Number.isInteger(versionCode) && versionCode > 0 ? { versionCode } : {}),

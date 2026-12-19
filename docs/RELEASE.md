@@ -2,10 +2,10 @@
 
 ## 1. Expo Update (закрытый пилот)
 
-1. Владелец регистрирует аккаунт на https://expo.dev и создаёт проект muzei-rossii.
-2. В проекте Expo создаёт канал pilot и связывает его с веткой pilot.
+1. Проект [Музеи России](https://expo.dev/accounts/romans-best-team/projects/muzei-rossii) создан, UUID настроен в app.config.js.
+2. Канал pilot создан и связан с веткой pilot.
 3. В GitHub → Settings → Secrets and variables → Actions:
-   - Variables: EXPO_PROJECT_ID (UUID из настроек проекта), EXPO_UPDATE_CHANNEL (pilot).
+   - Variables (необязательно): EXPO_PROJECT_ID и EXPO_UPDATE_CHANNEL для переопределения настроек проекта.
    - Secrets: EXPO_TOKEN (токен Expo, не передавать в переписке).
 4. Запустить workflow «Сборка APK» и установить APK. В прежних APK нет клиента Expo Update.
 5. Для выпуска совместимого обновления запустить workflow «OTA-обновление (пилот)». Он проверяет типы и тесты, затем публикует обновление для Android.
