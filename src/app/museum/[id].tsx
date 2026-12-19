@@ -32,7 +32,7 @@ export default function MuseumScreen() {
   const insets = useSafeAreaInsets();
   const { id, here } = useLocalSearchParams<{ id: string; here?: string }>();
   const { state, set, setDownload, toggleFavorite } = useStore();
-  const { catalog } = useCatalog();
+  const { catalog, reload: reloadCatalog } = useCatalog();
   const { geo } = useGeo(state.useLocation);
   const entry = catalog ? withDistance(catalog.museums, geo).find((m) => m.id === id) : undefined;
   const { pack, source, loading, reload } = usePack(entry?.connected === false ? undefined : id);
@@ -47,7 +47,9 @@ export default function MuseumScreen() {
 
   const name = pack?.museum.name ?? entry?.name ?? 'Музей';
   const fav = state.favorites.some((f) => f.key === id);
-  const downloaded = state.downloads[id];
+  const downloaded = source === 'offline' ? state.downloads[id] : undefined;
+  const offline = source === 'offline';
+  const updateAvailable = offline && !!pack && (entry?.packVersion ?? 0) > pack.version;
 
   const hero = (
     <View style={{ height: inside ? 190 : 230, backgroundColor: c.photo }}>
@@ -128,7 +130,7 @@ export default function MuseumScreen() {
         if (!go) return;
       }
       setDl('0%');
-      const r = await downloadPack(id, (d, t) => setDl(t ? `${Math.round((d / t) * 100)}%` : ''));
+      const r = await downloadPack(id, (d, t) => setDl(t ? `${Math.round((d / t) * 100)}%` : ''), Math.max(entry?.packVersion ?? 0, offline ? pack.version : 0));
       setDownload(id, { version: r.version, bytes: r.bytes, date: today() });
       forgetPack(id);
       reload();
@@ -139,7 +141,8 @@ export default function MuseumScreen() {
     }
   };
 
-  const remove = () =>
+  const remove = () => {
+    if (dl) return;
     Alert.alert('Удалить скачанный музей?', 'Он останется в приложении, но без интернета не откроется.', [
       { text: 'Отмена', style: 'cancel' },
       {
@@ -153,6 +156,7 @@ export default function MuseumScreen() {
         },
       },
     ]);
+  };
 
   const statusLine = inside
     ? 'Вы в музее'
@@ -174,9 +178,14 @@ export default function MuseumScreen() {
         </T>
         <T v="body" color={c.text2} style={{ marginTop: 6 }}>
           {statusLine}
-          {downloaded || source === 'offline' ? ' · скачан, работает без интернета' : ''}
+          {offline ? ' · скачан, работает без интернета' : ''}
         </T>
 
+        {offline && (
+          <List style={{ marginTop: 12 }}>
+            <Row icon={Download} title={dl ? `Обновляем… ${dl}` : updateAvailable ? 'Доступно обновление музея' : 'Проверить обновления'} sub={updateAvailable ? 'Загрузить новую версию, сохранив текущую' : `Версия ${pack.version}`} onPress={dl ? undefined : updateAvailable ? startDownload : reloadCatalog} right={null} last />
+          </List>
+        )}
         {inside ? (
           <>
             {progress && progTour && (
@@ -226,8 +235,8 @@ export default function MuseumScreen() {
           <>
             <Btn title="Экскурсии" sub={`${audioguides(pack.tours.length)} · бесплатно`} style={{ marginTop: 16 }} onPress={() => router.push(`/tours/${id}`)} />
             <List style={{ marginTop: 14 }}>
-              {downloaded ? (
-                <Row icon={Trash2} title="Скачан для офлайна" sub={`${formatBytes(downloaded.bytes)} · ${downloaded.date} · удалить`} onPress={remove} right={null} />
+              {offline ? (
+                <Row icon={Trash2} title="Скачан для офлайна" sub={downloaded ? `${formatBytes(downloaded.bytes)} · ${downloaded.date} · удалить` : 'Удалить'} onPress={dl ? undefined : remove} right={null} />
               ) : (
                 <Row
                   icon={Download}

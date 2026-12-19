@@ -12,15 +12,7 @@ import { exhibitById } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
 import { fonts, radius } from '@/theme';
 
-// Что зашито в QR: ссылка на экспонат (/e/музей/номер), на музей (/m/музей) или просто номер
-function parseCode(data: string): { museumId?: string; exhibitId?: string } | null {
-  const e = data.match(/\/e\/([\w-]+)\/(\w+)/);
-  if (e) return { museumId: e[1], exhibitId: e[2] };
-  const m = data.match(/\/m\/([\w-]+)/);
-  if (m) return { museumId: m[1] };
-  const n = data.match(/(\d{1,5})\s*$/);
-  return n ? { exhibitId: n[1] } : null;
-}
+import { parseCode } from '@/lib/qr';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
 
@@ -31,7 +23,7 @@ export default function Camera() {
   const { catalog } = useCatalog();
   const museumId = state.lastMuseum;
   const { pack } = usePack(museumId);
-  const [mode, setMode] = useState<'num' | 'qr'>('num');
+  const [mode, setMode] = useState<'num' | 'qr'>(museumId ? 'num' : 'qr');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
@@ -47,14 +39,18 @@ export default function Camera() {
 
   const openCode = (raw: string) => {
     const p = parseCode(raw);
-    if (!p) return;
+    const fail = (message: string) => { setError(message); buzz(); };
+    if (!p) return fail('Это не QR-код музея. Попробуйте другой код.');
+    if (p.museumId && catalog && !catalog.museums.some((m) => m.id === p.museumId && m.connected)) return fail('Музей не подключён к гиду.');
     if (p.museumId && !p.exhibitId) {
+      setError('');
+      setCode('');
       set({ lastMuseum: p.museumId });
       router.push(`/museum/${p.museumId}?here=1`);
       return;
     }
     const mid = p.museumId ?? museumId;
-    if (!mid || !p.exhibitId) return;
+    if (!mid || !p.exhibitId) return fail('Для номера экспоната сначала выберите музей.');
     if (mid === museumId && pack && !exhibitById(pack, p.exhibitId)) {
       setError(`Экспоната № ${p.exhibitId} нет в гиде. Проверьте номер на табличке.`);
       buzz();
@@ -62,15 +58,17 @@ export default function Camera() {
     }
     setError('');
     setCode('');
+    set({ lastMuseum: mid });
     router.push(`/exhibit/${mid}/${p.exhibitId}`);
   };
 
   /* Камера без музея: номера на табличках свои в каждом музее */
-  if (!museumId) {
+  if (!museumId && mode === 'num') {
     const connected = catalog?.museums.filter((m) => m.connected) ?? [];
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12, paddingHorizontal: 20 }}>
         <T v="title">Камера</T>
+        <Btn title="Сканировать QR-код" onPress={() => { setError(''); setMode('qr'); }} />
         <EmptyState icon={ScanQrCode} title="Сначала выберите музей" text="Номера на табличках свои в каждом музее. QR-код на входе в музей откроет его сам." />
         <List>
           {connected.map((m, i) => (
@@ -92,11 +90,11 @@ export default function Camera() {
             { id: 'qr', title: 'QR-код' },
           ]}
           value={mode}
-          onChange={setMode}
+          onChange={(next) => { setError(''); setMode(next); }}
         />
-        <Pressable onPress={() => set({ lastMuseum: undefined })} hitSlop={6}>
+        <Pressable onPress={() => { set({ lastMuseum: undefined }); setMode('num'); setCode(''); setError(''); }} hitSlop={6}>
           <T v="small" color={c.text2} style={{ marginTop: 16, fontSize: 15 }}>
-            {pack?.museum.name ?? 'Музей'} · <T v="small" style={{ textDecorationLine: 'underline', fontSize: 15 }}>другой музей</T>
+            {pack?.museum.name ?? (museumId ? 'Музей' : 'Музей не выбран')} · <T v="small" style={{ textDecorationLine: 'underline', fontSize: 15 }}>другой музей</T>
           </T>
         </Pressable>
       </View>
@@ -138,7 +136,10 @@ export default function Camera() {
           </View>
         </View>
       ) : (
-        <QrPane active={focused && mode === 'qr'} onCode={openCode} />
+        <>
+          {!!error && <T color={c.danger} style={{ marginHorizontal: 20, marginTop: 10 }}>{error}</T>}
+          <QrPane active={focused && mode === 'qr'} onCode={openCode} />
+        </>
       )}
     </View>
   );

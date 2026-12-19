@@ -1,10 +1,11 @@
+import { PackUnavailable } from '@/components/pack-unavailable';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Users } from 'lucide-react-native';
 import React from 'react';
 import { View } from 'react-native';
 
 import { MiniPlayerDock } from '@/components/mini-player';
-import { Header, List, Loading, Row, Screen, Section, Segmented, T } from '@/components/ui';
+import { Header, List, Row, Screen, Section, Segmented, T } from '@/components/ui';
 import { Level, LEVELS } from '@/data/types';
 import { usePack } from '@/lib/content';
 import { exhibitsWord, hasKids } from '@/lib/museum';
@@ -13,9 +14,9 @@ import { useColors, useStore } from '@/lib/store';
 export default function Tours() {
   const c = useColors();
   const { museumId } = useLocalSearchParams<{ museumId: string }>();
-  const { pack } = usePack(museumId);
+  const { pack, loading, reload } = usePack(museumId);
   const { state, set, saveProgress } = useStore();
-  if (!pack) return <Loading />;
+  if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
 
   const kids = hasKids(pack);
   const levels = LEVELS.filter((l) => l.id !== 'kid' || kids);

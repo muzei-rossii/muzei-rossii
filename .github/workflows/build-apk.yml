@@ -43,6 +43,9 @@ jobs:
       - name: Зависимости
         run: npm ci
 
+      - name: Тесты данных и QR
+        run: npm test
+
       - name: Проверка типов
         run: npx tsc --noEmit
 

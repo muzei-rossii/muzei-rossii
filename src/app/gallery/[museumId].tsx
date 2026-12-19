@@ -1,9 +1,10 @@
+import { PackUnavailable } from '@/components/pack-unavailable';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { MiniPlayerDock } from '@/components/mini-player';
-import { Chips, Header, Loading, Screen, SearchField, T, Thumb } from '@/components/ui';
+import { Chips, Header, Screen, SearchField, T, Thumb } from '@/components/ui';
 import { Exhibit } from '@/data/types';
 import { usePack } from '@/lib/content';
 import { hallTitle } from '@/lib/museum';
@@ -13,7 +14,7 @@ import { useColors } from '@/lib/store';
 export default function Gallery() {
   const c = useColors();
   const { museumId } = useLocalSearchParams<{ museumId: string }>();
-  const { pack } = usePack(museumId);
+  const { pack, loading, reload } = usePack(museumId);
   const [q, setQ] = useState('');
   const [hall, setHall] = useState('all');
 
@@ -25,7 +26,7 @@ export default function Gallery() {
     );
   }, [pack, q, hall]);
 
-  if (!pack) return <Loading />;
+  if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
   const halls = pack.halls.filter((h) => pack.exhibits.some((e) => e.hall === h.id));
   const cols: Exhibit[][] = [[], []];
   list.forEach((e, i) => cols[i % 2].push(e));

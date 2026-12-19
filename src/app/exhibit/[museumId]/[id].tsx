@@ -1,3 +1,4 @@
+import { PackUnavailable } from '@/components/pack-unavailable';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronLeft, Heart, Info, List as ListIcon, Pause, Play, Share2 } from 'lucide-react-native';
@@ -5,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmptyState, goBack, IconBtn, Loading, T } from '@/components/ui';
+import { EmptyState, goBack, IconBtn, T } from '@/components/ui';
 import { Photo } from '@/data/types';
 import { photoUri, prefetchPhotos, SITE_URL, usePack } from '@/lib/content';
 import { exhibitById, exhibitMeta, exhibitText, tourById } from '@/lib/museum';
@@ -19,7 +20,7 @@ export default function ExhibitScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { museumId, id, tour: tourId, i: iParam, autoplay } = useLocalSearchParams<{ museumId: string; id: string; tour?: string; i?: string; autoplay?: string }>();
-  const { pack } = usePack(museumId);
+  const { pack, loading, reload } = usePack(museumId);
   const { state, saveProgress, markSeen, toggleFavorite, addStamp } = useStore();
   const player = usePlayer();
   const [full, setFull] = useState(false);
@@ -84,7 +85,7 @@ export default function ExhibitScreen() {
     };
   });
 
-  if (!pack) return <Loading />;
+  if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
   if (!e)
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 8, paddingHorizontal: 20 }}>

@@ -52,6 +52,7 @@ export default function Profile() {
           { id: '1', title: '1×' },
           { id: '1.25', title: '1,25×' },
           { id: '1.5', title: '1,5×' },
+          { id: '2', title: '2×' },
         ]}
         value={String(player.rate)}
         onChange={(r) => player.setRate(Number(r))}
