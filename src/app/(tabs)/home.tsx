@@ -53,8 +53,8 @@ export default function Home() {
       </Pressable>
       {near && <Card accent style={{marginTop:16,flexDirection:'row',alignItems:'center',gap:12}} onPress={()=>router.push(`/museum/${near.id}?here=1`)}><View style={{flex:1}}><T v="caption" color={c.onAccent}>Похоже, вы в музее</T><T v="h3" color={c.onAccent}>{near.name}</T></View><ArrowRight color={c.onAccent}/></Card>}
       {last && lastMuseum && !near && <Card style={{marginTop:16,flexDirection:'row',alignItems:'center',gap:12}} onPress={()=>router.push(`/museum/${last[0]}?here=1`)}><View style={{flex:1}}><T v="caption" color={c.muted}>Продолжить экскурсию · остановка {last[1].index+1}</T><T v="h3">{lastMuseum.name} · {last[1].title}</T></View><Play size={23} color={c.accent}/></Card>}
-      {featured.length>0 && <><Section title="Доступные гиды"/><View style={{flexDirection:'row',flexWrap:'wrap',gap:14}}>{featured.map(m=><View key={m.id} style={{flexGrow:1,flexBasis:width>=700?300:'100%',maxWidth:width>=700?520:undefined,borderRadius:radius.xl,overflow:'hidden',backgroundColor:c.surface,borderWidth:1,borderColor:c.line}}>
-        <MuseumCover id={m.id} height={width>=700?200:183} large onPress={()=>router.push(`/museum/${m.id}`)}/>
+      {featured.length>0 && <><Section title="Доступные гиды"/><View style={{flexDirection:'row',flexWrap:'wrap',gap:14}}>{featured.map(m=><View key={m.id} style={{flexGrow:1,flexBasis:width>=700?300:'100%',maxWidth:featured.length===1 ? undefined : width>=700?520:undefined,borderRadius:radius.xl,overflow:'hidden',backgroundColor:c.surface,borderWidth:1,borderColor:c.line}}>
+        <MuseumCover id={m.id} height={width>=700?220:183} large onPress={()=>router.push(`/museum/${m.id}`)}/>
         <View style={{padding:16,gap:8}}>
           <T v="caption" color={c.muted}>{[m.district,audioguides(m.tours??1)].filter(Boolean).join(' · ')}</T>
           <T v="name">{m.name}</T>

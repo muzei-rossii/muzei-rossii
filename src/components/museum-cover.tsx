@@ -18,15 +18,17 @@ export function MuseumCover({ id, photo, height = 190, large = false, onPress }:
   const cover = covers[id];
   const official = photoUri(id, photo);
   const uri = official || cover?.uri;
+  const local: Record<string, number> = { tv: require('../../assets/covers/tv.jpg'), 'ostankino-estate': require('../../assets/covers/ostankino-estate.jpg'), cosmo: require('../../assets/covers/cosmo.jpg'), tretyakov: require('../../assets/covers/tretyakov.jpg') };
+  const imageSource = !official && local[id] ? local[id] : uri ? {uri} : undefined;
   const [failed, setFailed] = useState<string>();
   const Icon = id === 'tv' ? Tv : id === 'cosmo' ? Rocket : id === 'polytech' ? Camera : id === 'gim' || id === 'ostankino-estate' ? Landmark : Building2;
-  const available = !!uri && failed !== uri;
+  const available = !!imageSource && failed !== uri;
   return (
     <View style={{ height, overflow: 'hidden', backgroundColor: '#292126' }}>
       <LinearGradient colors={['#51323B', '#252226', '#15151A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' }}>
         <Icon size={large ? 96 : 45} strokeWidth={0.9} color="#B38C91" />
       </LinearGradient>
-      {available && <Image source={{ uri }} style={{ width:'100%', height:'100%' }} contentFit="cover" transition={250} onError={() => setFailed(uri)} />}
+      {available && <Image source={imageSource} style={{ width:'100%', height:'100%' }} contentFit="cover" transition={250} onError={() => setFailed(uri)} />}
       {onPress && <Pressable accessibilityRole="button" accessibilityLabel="Открыть музей" onPress={onPress} style={{position:'absolute',top:0,bottom:0,left:0,right:0}}/>}
       {available && !official && cover && <Pressable accessibilityLabel={`Источник фотографии: ${cover.author}, ${cover.license}`} onPress={() => Linking.openURL(cover.page).catch(() => {})} style={{ position:'absolute', bottom: 6, right: 8, maxWidth: '90%', backgroundColor: '#000B', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 3 }}>
         <T color="#FFF" v="caption" style={{ fontSize: 10, lineHeight: 14 }}>{[cover.label, cover.author, cover.license].filter(Boolean).join(' · ')}</T>
