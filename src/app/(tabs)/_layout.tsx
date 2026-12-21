@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MiniPlayer } from '@/components/mini-player';
 import { T } from '@/components/ui';
-import { useColors } from '@/lib/store';
+import { useColors, useStore } from '@/lib/store';
 import { radius } from '@/theme';
 
 const ICONS: Record<string, { icon: LucideIcon; title: string }> = {
@@ -19,11 +19,12 @@ const ICONS: Record<string, { icon: LucideIcon; title: string }> = {
 // Своё нижнее меню: мини-плеер сверху, под ним 4 пункта
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const c = useColors();
+  const { state: preferences } = useStore();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ backgroundColor: c.bg }}>
       <MiniPlayer />
-      <View style={{ flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: c.line, paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
+      <View style={{ flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: c.line, paddingTop: 10, paddingBottom: insets.bottom + 10, backgroundColor: c.surface }}>
         {state.routes.map((route, i) => {
           const meta = ICONS[route.name];
           if (!meta) return null;
@@ -38,11 +39,11 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               onPress={() => {
                 if (!on) navigateToTab(route.key);
               }}
-              style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-              <View style={{ width: 56, height: 30, borderRadius: radius.pill, backgroundColor: on ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon size={22} color={on ? c.onAccent : c.muted} strokeWidth={1.75} />
+              style={{ flex: 1, alignItems: 'center', gap: 5, minHeight: 55 }}>
+              <View style={{ width: 56, height: 34, borderRadius: radius.pill, backgroundColor: on ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon size={24} color={on ? c.onAccent : c.muted} strokeWidth={1.75} />
               </View>
-              <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: 12 }}>
+              <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: preferences.largeText ? 16 : 14, lineHeight: preferences.largeText ? 21 : 18 }}>
                 {meta.title}
               </T>
             </Pressable>

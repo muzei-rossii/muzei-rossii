@@ -59,7 +59,7 @@ export function T({ v = 'body', color, style, ...rest }: TextProps & { v?: Varia
 /* ---------- Экран ---------- */
 
 // Высота нижнего меню и мини-плеера: экранам нужен отступ снизу
-export const TAB_H = 72;
+export const TAB_H = 82;
 export const MINI_H = 68;
 
 export function Screen({
@@ -183,7 +183,7 @@ export function Btn({
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => [
-        { minHeight: 54, borderRadius: radius.m, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
+        { minHeight: 58, borderRadius: radius.l, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 11, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
         style,
       ]}>
       {loading ? (
@@ -192,12 +192,12 @@ export function Btn({
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {Icon && <Icon size={20} color={fg} strokeWidth={1.75} />}
-            <T v="h3" color={fg} style={{ fontSize: 16 }}>
+            <T v="h3" color={fg}>
               {title}
             </T>
           </View>
           {sub ? (
-            <T v="caption" color={fg} style={{ opacity: 0.8, marginTop: 2, fontFamily: fonts.medium }}>
+            <T v="small" color={fg} style={{ marginTop: 3, fontFamily: fonts.medium }}>
               {sub}
             </T>
           ) : null}
@@ -237,8 +237,8 @@ export function Row({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
-        minHeight: 64,
-        paddingVertical: 10,
+        minHeight: 68,
+        paddingVertical: 12,
         borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth * 2,
         borderBottomColor: c.line,
         opacity: pressed ? 0.6 : 1,
@@ -269,7 +269,7 @@ export function Section({ title, onAll, style }: { title: string; onAll?: () => 
   const c = useColors();
   return (
     <View style={[{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 24, marginBottom: 6 }, style]}>
-      <T v="label" color={c.muted}>
+      <T v="h3" color={c.text}>
         {title}
       </T>
       {onAll && (
@@ -335,8 +335,8 @@ export function Segmented<K extends string>({ items, value, onChange }: { items:
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(it.id)}
-            style={{ flex: 1, height: 38, borderRadius: radius.pill, backgroundColor: on ? c.inverse : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-            <T v="caption" color={on ? c.onInverse : c.text} style={{ fontSize: 14, fontFamily: fonts.bold }}>
+            style={{ flex: 1, minHeight: 44, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: on ? c.inverse : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+            <T v="caption" color={on ? c.onInverse : c.text} style={{ fontFamily: fonts.bold, paddingHorizontal: 2, textAlign: "center" }}>
               {it.title}
             </T>
           </Pressable>

@@ -20,15 +20,15 @@ export type Palette = {
 };
 
 export const dark: Palette = {
-  bg: '#000000',
-  surface: '#161616',
-  surface2: '#222222',
+  bg: '#141416',
+  surface: '#252528',
+  surface2: '#303034',
   text: '#FFFFFF',
-  text2: '#D6D6D6',
-  muted: '#A3A3A3',
-  line: '#2E2E2E',
-  photo: '#1E1E1E',
-  photoText: '#7A7A7A',
+  text2: '#E1E1E4',
+  muted: '#C8C8CE',
+  line: '#414147',
+  photo: '#28282C',
+  photoText: '#C8C8CE',
   accent: '#A12B38',
   onAccent: '#FFFFFF',
   inverse: '#FFFFFF',
@@ -38,10 +38,10 @@ export const dark: Palette = {
 };
 
 export const light: Palette = {
-  bg: '#FFFFFF',
-  surface: '#F3F3F3',
+  bg: '#F5F5F5',
+  surface: '#FFFFFF',
   surface2: '#E9E9E9',
-  text: '#000000',
+  text: '#191919',
   text2: '#2B2B2B',
   muted: '#5C5C5C',
   line: '#DEDEDE',

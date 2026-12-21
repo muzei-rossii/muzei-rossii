@@ -1,15 +1,16 @@
 import { PackUnavailable } from '@/components/pack-unavailable';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Users } from 'lucide-react-native';
+import { ChevronRight, Headphones, Users } from 'lucide-react-native';
 import React from 'react';
 import { View } from 'react-native';
 
 import { MiniPlayerDock } from '@/components/mini-player';
-import { Header, List, Row, Screen, Section, Segmented, T } from '@/components/ui';
+import { Card, Header, List, Row, Screen, Section, Segmented, T } from '@/components/ui';
 import { Level, LEVELS } from '@/data/types';
 import { usePack } from '@/lib/content';
 import { exhibitsWord, hasKids } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
+import { radius } from '@/theme';
 
 export default function Tours() {
   const c = useColors();
@@ -40,21 +41,27 @@ export default function Tours() {
       </T>
 
       <Section title="Аудиогид · бесплатно" />
-      <List>
-        {tours.map((t, i) => {
+      <View style={{ gap: 10 }}>
+        {tours.map((t) => {
           const going = progress?.tourId === t.id;
+          const overview = t.kind === 'overview';
           return (
-            <Row
-              key={t.id}
-              bold={t.kind === 'overview'}
-              title={t.title}
-              sub={going ? `Продолжить с ${progress.index + 1} из ${t.stops.length}` : `${t.minutes} мин · ${exhibitsWord(t.stops.length)}${t.subtitle ? ` · ${t.subtitle}` : ''}`}
-              onPress={() => start(t.id)}
-              last={i === tours.length - 1}
-            />
+            <Card key={t.id} onPress={() => start(t.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 88, borderWidth: 1, borderColor: overview ? c.accent : c.line }}>
+              <View style={{ width: 44, height: 44, borderRadius: radius.m, backgroundColor: overview ? c.accent : c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Headphones size={24} color={overview ? c.onAccent : c.text} strokeWidth={1.75} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                <T v="h3">{t.title}</T>
+                <T v="small" color={c.text2}>
+                  {going ? `Продолжить с ${progress.index + 1} из ${t.stops.length}` : `${t.minutes} мин · ${exhibitsWord(t.stops.length)}`}
+                </T>
+                {t.subtitle ? <T v="small" color={c.muted}>{t.subtitle}</T> : null}
+              </View>
+              <ChevronRight size={20} color={c.muted} />
+            </Card>
           );
         })}
-      </List>
+      </View>
 
       {pack.guide && (
         <>
