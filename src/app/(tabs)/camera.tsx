@@ -1,11 +1,12 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import { Delete, ScanQrCode } from 'lucide-react-native';
+import { Delete, ScanQrCode, Camera as CameraIcon, Flashlight, FlashlightOff } from 'lucide-react-native';
 import React, { useCallback, useRef, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Image } from 'expo-image';
 import { Btn, EmptyState, List, Row, Segmented, T, Thumb } from '@/components/ui';
 import { SITE_URL, useCatalog, usePack } from '@/lib/content';
 import { exhibitById } from '@/lib/museum';
@@ -23,7 +24,7 @@ export default function Camera() {
   const { catalog } = useCatalog();
   const museumId = state.lastMuseum;
   const { pack } = usePack(museumId);
-  const [mode, setMode] = useState<'num' | 'qr'>(museumId ? 'num' : 'qr');
+  const [mode, setMode] = useState<'num' | 'qr' | 'photo'>(museumId ? 'num' : 'qr');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
@@ -66,8 +67,8 @@ export default function Camera() {
   if (!museumId && mode === 'num') {
     const connected = catalog?.museums.filter((m) => m.connected) ?? [];
     return (
-      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12, paddingHorizontal: 20 }}>
-        <T v="title">Камера</T>
+      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12, paddingHorizontal: 20, width: '100%', maxWidth: 720, alignSelf:'center' }}>
+        <T v="title" style={{marginBottom:14}}>Камера</T>
         <Btn title="Сканировать QR-код" onPress={() => { setError(''); setMode('qr'); }} />
         <EmptyState icon={ScanQrCode} title="Сначала выберите музей" text="Номера на табличках свои в каждом музее. QR-код на входе в музей откроет его сам." />
         <List>
@@ -82,12 +83,14 @@ export default function Camera() {
   const found = pack && code ? exhibitById(pack, code) : undefined;
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12 }}>
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12, width:'100%', maxWidth:720, alignSelf:'center' }}>
       <View style={{ paddingHorizontal: 20 }}>
+        <T v="title" style={{marginBottom:14}}>Камера</T>
         <Segmented
           items={[
             { id: 'num', title: 'Номер' },
             { id: 'qr', title: 'QR-код' },
+            { id: 'photo', title: 'Фото' },
           ]}
           value={mode}
           onChange={(next) => { setError(''); setMode(next); }}
@@ -100,7 +103,7 @@ export default function Camera() {
       </View>
 
       {mode === 'num' ? (
-        <View style={{ flex: 1, paddingHorizontal: 20 }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{paddingHorizontal:20,paddingBottom:12}}>
           <View style={{ marginTop: 10, height: 76, borderBottomWidth: 2, borderBottomColor: c.text, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <T style={{ fontFamily: fonts.bold, fontSize: 44, letterSpacing: 3, color: code ? c.text : c.line }}>{code || '000'}</T>
             <T v="small" color={c.muted} style={{ flex: 1, textAlign: 'right', marginLeft: 12 }} numberOfLines={2}>
@@ -134,7 +137,9 @@ export default function Camera() {
               </Pressable>
             ))}
           </View>
-        </View>
+        </ScrollView>
+      ) : mode === 'photo' ? (
+        <PhotoPane active={focused} onManual={()=>setMode('num')} />
       ) : (
         <>
           {!!error && <T color={c.danger} style={{ marginHorizontal: 20, marginTop: 10 }}>{error}</T>}
@@ -149,10 +154,12 @@ function QrPane({ active, onCode }: { active: boolean; onCode: (s: string) => vo
   const c = useColors();
   const [permission, requestPermission] = useCameraPermissions();
   const lock = useRef(false);
+  const [torch,setTorch]=useState(false);
   if (!permission) return null;
   if (!permission.granted)
     return (
-      <View style={{ padding: 20 }}>
+      <View style={{ padding: 20, gap:12 }}>
+        <View style={{height:140,backgroundColor:c.surface,borderRadius:radius.xl,alignItems:'center',justifyContent:'center'}}><ScanQrCode color={c.muted} size={76} strokeWidth={1.2}/></View>
         <T v="body" color={c.text2}>
           Чтобы считать QR-код у экспоната, разрешите доступ к камере. Снимки никуда не отправляются.
         </T>
@@ -165,6 +172,7 @@ function QrPane({ active, onCode }: { active: boolean; onCode: (s: string) => vo
         <CameraView
           style={{ flex: 1 }}
           facing="back"
+          enableTorch={torch}
           barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
           onBarcodeScanned={({ data }) => {
             if (lock.current) return;
@@ -174,12 +182,32 @@ function QrPane({ active, onCode }: { active: boolean; onCode: (s: string) => vo
           }}
         />
       )}
+      {Platform.OS !== 'web' && <Pressable accessibilityLabel={torch?'Выключить фонарик':'Включить фонарик'} onPress={()=>setTorch(!torch)} style={{position:'absolute',top:14,right:14,backgroundColor:'#0009',padding:12,borderRadius:24}}>{torch?<FlashlightOff color="white"/>:<Flashlight color="white"/>}</Pressable>}
       <View pointerEvents="none" style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: 220, height: 220, borderRadius: 24, borderWidth: 3, borderColor: '#FFFFFF' }} />
+        <View style={{ width: '70%', maxWidth: 240, aspectRatio: 1, borderRadius: 24, borderWidth: 3, borderColor: '#FFFFFF' }} />
         <T v="small" color="#FFFFFF" style={{ marginTop: 14, textAlign: 'center', paddingHorizontal: 24 }}>
           Код на входе откроет музей, код на табличке откроет экспонат
         </T>
       </View>
     </View>
   );
+}
+
+function PhotoPane({active,onManual}:{active:boolean;onManual:()=>void}) {
+  const c=useColors();
+  const [permission,request]=useCameraPermissions();
+  const ref=useRef<CameraView>(null);
+  const [photo,setPhoto]=useState<string>();
+  const [ready,setReady]=useState(false),[error,setError]=useState('');
+  return <ScrollView style={{flex:1}} contentContainerStyle={{padding:20,gap:12}}>
+    <T v="small" color={c.muted}>Распознавание по фото пока не подключено. Можно сделать снимок для просмотра или открыть экспонат по номеру.</T>
+    {!permission?.granted ? <Btn title="Разрешить камеру" onPress={()=>request()}/> : <>
+      <View style={{height:260,overflow:'hidden',borderRadius:radius.xl,backgroundColor:c.surface}}>
+        {photo ? <Image source={{uri:photo}} style={{width:'100%',height:'100%'}} contentFit="contain"/> : active && <CameraView ref={ref} style={{flex:1}} facing="back" onCameraReady={()=>setReady(true)} />}
+      </View>
+      {photo ? <Btn title="Удалить снимок" kind="dark" onPress={()=>{setPhoto(undefined);setReady(false);}}/> : <Btn title="Сделать фото" icon={CameraIcon} disabled={!ready} onPress={async()=>{try{const p=await ref.current?.takePictureAsync({quality:0.6});if(p?.uri)setPhoto(p.uri);}catch{setError('Не удалось сделать снимок. Попробуйте ещё раз.');}}}/>}
+    </>}
+    {!!error && <T color={c.danger}>{error}</T>}
+    <Btn title="Ввести номер экспоната" kind="dark" onPress={onManual}/>
+  </ScrollView>;
 }

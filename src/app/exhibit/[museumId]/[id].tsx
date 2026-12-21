@@ -1,7 +1,7 @@
 import { PackUnavailable } from '@/components/pack-unavailable';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, ChevronLeft, Heart, Info, List as ListIcon, Pause, Play, Share2 } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, Heart, Image as ImageIcon, Info, List as ListIcon, Pause, Play, Share2 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -100,7 +100,7 @@ export default function ExhibitScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 200 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 200, width:'100%', maxWidth:700, alignSelf:'center' }} showsVerticalScrollIndicator={false}>
         <Photos museumId={museumId} photos={e.photos} />
         <View style={{ paddingHorizontal: 20, paddingTop: 18 }}>
           <T v="caption" color={c.muted} style={{ fontSize: 14 }}>
@@ -109,7 +109,7 @@ export default function ExhibitScreen() {
           <T v="name" style={{ marginTop: 6 }}>
             {e.title}
           </T>
-          <T v="reading" style={{ marginTop: 12 }}>
+          <T v="reading" style={{ marginTop: 16 }}>
             {shown}
           </T>
           {long && (
@@ -239,13 +239,13 @@ function Photos({ museumId, photos }: { museumId: string; photos: Photo[] }) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const w = Math.min(width, 700);
-  const H = 380;
+  const H = photos.length ? Math.min(380,w) : 180;
   const [page, setPage] = useState(0);
   if (!photos.length)
     return (
       <View style={{ height: H, backgroundColor: c.photo, alignItems: 'center', justifyContent: 'center' }}>
-        <T v="caption" color={c.photoText} style={{ letterSpacing: 1, marginTop: 40 }}>
-          ФОТО ПОЯВИТСЯ ПОСЛЕ ОЦИФРОВКИ
+        <ImageIcon size={42} strokeWidth={1.2} color={c.photoText}/><T v="caption" color={c.muted} style={{ marginTop: 12 }}>
+          Фото пока не предоставлено музеем
         </T>
       </View>
     );

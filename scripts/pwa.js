@@ -23,7 +23,7 @@ const tags = [
   '<meta name="theme-color" content="#000000">',
 ].join('');
 const index = path.join(dir, 'index.html');
-const html = fs.readFileSync(index, 'utf8').replace('</head>', `${tags}</head>`);
+const html = fs.readFileSync(index, 'utf8').replace(/(<meta[^>]*name=["']viewport["'][^>]*content=["'])([^"']*)(["'][^>]*>)/i, (all, start, content, end) => content.includes('viewport-fit') ? all : start + content + ',viewport-fit=cover' + end).replace('</head>', `${tags}</head>`);
 fs.writeFileSync(index, html);
 fs.writeFileSync(path.join(dir, '404.html'), html); // чтобы прямые ссылки на экраны открывались
 console.log('PWA готово');
