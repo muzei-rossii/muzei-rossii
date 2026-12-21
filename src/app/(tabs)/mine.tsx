@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bookmark, Download, Heart, Play, Stamp } from 'lucide-react-native';
+import { Bookmark, Download, Heart, Play, Stamp, History } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,8 +22,12 @@ export default function Mine() {
   const empty = !progress.length && !downloads.length && !state.favorites.length && !state.stamps.length;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 32 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 32, width: '100%', maxWidth: 820, alignSelf: 'center' }}>
       <T v="title">Мои</T>
+      <View style={{ flexDirection:'row', gap:10, marginTop:16 }}>
+        {[{label:'Избранное',n:state.favorites.length},{label:'Экспонаты',n:state.seen.length},{label:'Экскурсии',n:state.stamps.length}].map(x=><Card key={x.label} style={{flex:1,padding:12}}><T v="name">{x.n}</T><T v="caption" color={c.muted}>{x.label}</T></Card>)}
+      </View>
+      {progress.length>0 && <Section title="Продолжить экскурсию"/>}
 
       {progress.map(([mid, p]) => (
         <Card key={mid} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => router.push(`/museum/${mid}?here=1`)}>
@@ -39,7 +43,7 @@ export default function Mine() {
         </Card>
       ))}
 
-      {empty && <EmptyState icon={Bookmark} title="Здесь пока пусто" text="Тут появятся начатые экскурсии, скачанные музеи и избранные экспонаты." />}
+      {empty && <EmptyState icon={Bookmark} title="Здесь пока пусто" text="Начните экскурсию или сохраните музей, чтобы вернуться к нему позже." action="Посмотреть музеи" onAction={()=>router.push('/home')} />}
 
       {downloads.length > 0 && (
         <>
@@ -70,6 +74,14 @@ export default function Mine() {
         </>
       )}
 
+      {state.seen.length>0 && <>
+        <Section title="Просмотренные экспонаты"/>
+        <List>{[...state.seen].reverse().map((key,i)=>{
+          const [mid,eid]=key.split('/');
+          const title=catalog?.museums.find(m=>m.id===mid)?.exhibits?.find(e=>e.id===eid)?.title??`Экспонат № ${eid}`;
+          return <Row key={key} icon={History} title={title} sub={name(mid)} onPress={()=>router.push(`/exhibit/${mid}/${eid}`)} last={i===state.seen.length-1}/>;
+        })}</List>
+      </>}
       {state.stamps.length > 0 && (
         <>
           <Section title="Паспорт музеев" />

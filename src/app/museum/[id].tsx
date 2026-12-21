@@ -19,6 +19,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, Share, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MuseumCover } from '@/components/museum-cover';
 import { MiniPlayerDock } from '@/components/mini-player';
 import { Btn, Card, EmptyState, goBack, IconBtn, List, Loading, Row, Segmented, T, Thumb } from '@/components/ui';
 import { downloadPack, forgetPack, formatBytes, removePack, SITE_URL, useCatalog, usePack } from '@/lib/content';
@@ -52,8 +53,8 @@ export default function MuseumScreen() {
   const updateAvailable = offline && !!pack && (entry?.packVersion ?? 0) > pack.version;
 
   const hero = (
-    <View style={{ height: inside ? 190 : 230, backgroundColor: c.photo }}>
-      <Thumb museumId={id} photo={pack?.museum.cover} w="100%" h={inside ? 190 : 230} r={0} label="ФОТО МУЗЕЯ" />
+    <View style={{ height: inside ? 190 : 260, backgroundColor: c.photo }}>
+      <MuseumCover id={id} photo={pack?.museum.cover} height={inside?190:260} large />
       <View style={{ position: 'absolute', top: insets.top + 6, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' }}>
         <IconBtn icon={ChevronLeft} label="Назад" overlay onPress={goBack} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -75,7 +76,7 @@ export default function MuseumScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         {hero}
-        <View style={{ padding: 20 }}>
+        <ScrollView contentContainerStyle={{ padding: 20, width:'100%', maxWidth:900, alignSelf:'center' }}>
           <T v="name" style={{ fontSize: 26 }}>
             {entry.name}
           </T>
@@ -89,7 +90,7 @@ export default function MuseumScreen() {
           ) : null}
           <EmptyState icon={Info} title="У музея пока нет гида" text="Покажем адрес и маршрут. Гиды подключаем по очереди." />
           <Btn title="Как добраться" kind="dark" icon={Navigation} onPress={() => openRoute(entry.lat, entry.lon)} />
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -99,10 +100,10 @@ export default function MuseumScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         {hero}
-        <View style={{ padding: 20 }}>
+        <ScrollView contentContainerStyle={{ padding: 20, width:'100%', maxWidth:900, alignSelf:'center' }}>
           <T v="name">{name}</T>
           <EmptyState icon={WifiOff} title="Нет интернета" text="Этот музей ещё не открывали на телефоне. Он загрузится, когда появится связь." action="Попробовать снова" onAction={reload} />
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -290,7 +291,7 @@ function Tile({ icon: Icon, title, onPress }: { icon: typeof Info; title: string
 
 function ScrollViewWithHero({ hero, children }: { hero: React.ReactNode; children: React.ReactNode }) {
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={{ paddingBottom: 120, width:'100%', maxWidth:900, alignSelf:'center' }} showsVerticalScrollIndicator={false}>
       {hero}
       <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>{children}</View>
     </ScrollView>

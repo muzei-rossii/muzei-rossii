@@ -1,7 +1,7 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
 import { Bookmark, House, LucideIcon, ScanQrCode, User } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MiniPlayer } from '@/components/mini-player';
@@ -21,9 +21,9 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ backgroundColor: c.bg }}>
+    <View style={{ backgroundColor: c.bg, paddingBottom: Math.max(insets.bottom, Platform.OS === 'web' ? 18 : 8) + 10 }}>
       <MiniPlayer />
-      <View style={{ flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: c.line, paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
+      <View style={{ flexDirection: 'row', alignSelf: 'center', width: '94%', maxWidth: 620, backgroundColor: c.surface, borderRadius: 22, borderWidth: 1, borderColor: c.line, paddingVertical: 8, paddingHorizontal: 4 }}>
         {state.routes.map((route, i) => {
           const meta = ICONS[route.name];
           if (!meta) return null;
@@ -38,11 +38,11 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               onPress={() => {
                 if (!on) navigateToTab(route.key);
               }}
-              style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-              <View style={{ width: 56, height: 30, borderRadius: radius.pill, backgroundColor: on ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 54, gap: 4 }}>
+              <View style={{ width: 49, height: 31, borderRadius: radius.pill, backgroundColor: on ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                 <Icon size={22} color={on ? c.onAccent : c.muted} strokeWidth={1.75} />
               </View>
-              <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: 12 }}>
+              <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: 11 }}>
                 {meta.title}
               </T>
             </Pressable>
