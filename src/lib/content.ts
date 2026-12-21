@@ -104,13 +104,6 @@ function museumDir(id: string) {
 // Каждое скачивание пишет в новую папку. Маркер готовности — валидный pack.json.
 function packDirs(id: string): Directory[] {
   try {
-    if (isWeb) {
-      // На iPhone сохраняется текстовый пакет; медиа пока доступны онлайн.
-      const raw=JSON.stringify(pack);
-      globalThis.localStorage.setItem(`test-museum/download/${id}`,raw);
-      onProgress?.(1,1);
-      return {version:pack.version,bytes:new TextEncoder().encode(raw).length};
-    }
     const root = museumDir(id);
     if (!root.exists) return [];
     const versions = root.list().filter((d): d is Directory => d instanceof Directory && /^download-\d+-[a-z0-9]+$/.test(d.name));
