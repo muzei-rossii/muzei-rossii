@@ -8,6 +8,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID || '969ebbd4-9d2d-4097-b1db-54baa493cf22' }}

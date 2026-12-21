@@ -1,0 +1,80 @@
+name: Lab - тестовый APK
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: muzei-lab-apk
+  cancel-in-progress: true
+jobs:
+  android:
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      LAB_EXPO_PROJECT_ID: ${{ vars.LAB_EXPO_PROJECT_ID }}
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+      LAB_MUZEI_CONTENT_URL: ${{ vars.LAB_MUZEI_CONTENT_URL }}
+      LAB_MUZEI_SITE_URL: ${{ vars.LAB_MUZEI_SITE_URL }}
+      CI: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run content
+      - name: Проверка изоляции Lab
+        run: node scripts/verify-lab.cjs
+      - name: Номер тестовой сборки
+        run: echo "MUZEI_ANDROID_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Генерация Android-проекта
+        run: npx expo prebuild --platform android --no-install
+      - name: Подпись Lab (отдельный тестовый ключ)
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.LAB_ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.LAB_ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.LAB_ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.LAB_ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::Отдельный постоянный ключ Lab пока не задан. Используется тестовая подпись."
+            exit 0
+          fi
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/muzei-lab.jks"
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          node scripts/configure-android-signing.js
+          echo "ANDROID_KEYSTORE_PATH=$ANDROID_KEYSTORE_PATH" >> "$GITHUB_ENV"
+      - name: Сборка автономного тестового APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.LAB_ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.LAB_ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.LAB_ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Проверка имени пакета и подготовка файла
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/muzei-rossii-lab.apk
+          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          "$AAPT" dump badging out/muzei-rossii-lab.apk | grep -q "package: name='ru.muzeirossii.app.lab'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: muzei-rossii-lab-${{ github.run_number }}
+          path: out/muzei-rossii-lab.apk
+          retention-days: 30
+      - name: Удаление временного ключа
+        if: always()
+        run: rm -f "$RUNNER_TEMP/muzei-lab.jks"

@@ -1,0 +1,35 @@
+name: Lab - OTA-обновление
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: muzei-lab-ota
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/development' && vars.LAB_OTA_ENABLED == 'true' && vars.LAB_EXPO_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    env:
+      LAB_EXPO_PROJECT_ID: ${{ vars.LAB_EXPO_PROJECT_ID }}
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+      LAB_MUZEI_CONTENT_URL: ${{ vars.LAB_MUZEI_CONTENT_URL }}
+      LAB_MUZEI_SITE_URL: ${{ vars.LAB_MUZEI_SITE_URL }}
+      EXPO_TOKEN: ${{ secrets.LAB_EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Проверка отдельного токена
+        run: test -n "$EXPO_TOKEN"
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run content
+      - run: node scripts/verify-lab.cjs
+      - name: Публикация исключительно в канал lab отдельного проекта
+        run: npx --yes eas-cli@latest update --channel lab --platform android --environment preview --message "Lab $GITHUB_SHA" --non-interactive

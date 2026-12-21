@@ -1,19 +1,19 @@
 {
   "expo": {
-    "name": "Музеи России",
-    "slug": "muzei-rossii",
+    "name": "Музеи России Lab",
+    "slug": "muzei-rossii-lab",
     "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "muzei",
+    "scheme": "muzei-lab",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#000000",
     "ios": {
-      "bundleIdentifier": "ru.muzeirossii.app",
+      "bundleIdentifier": "ru.muzeirossii.app.lab",
       "supportsTablet": true
     },
     "android": {
-      "package": "ru.muzeirossii.app",
+      "package": "ru.muzeirossii.app.lab",
       "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
@@ -33,8 +33,8 @@
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "Музеи России",
-      "shortName": "Музеи России",
+      "name": "Музеи России Lab",
+      "shortName": "Музеи Lab",
       "themeColor": "#000000",
       "backgroundColor": "#000000"
     },
