@@ -115,13 +115,10 @@ export default function MuseumScreen() {
   const exhibitions = pack.exhibitions;
 
   const startDownload = async () => {
-    if (Platform.OS === 'web') {
-      Alert.alert('Скачать музей', 'В браузере музей скачать нельзя. Это работает в приложении для Android.');
-      return;
-    }
+
     try {
-      const net = await Network.getNetworkStateAsync();
-      if (state.wifiOnly && net.type === Network.NetworkStateType.CELLULAR) {
+      const net = Platform.OS === 'web' ? null : await Network.getNetworkStateAsync();
+      if (state.wifiOnly && net?.type === Network.NetworkStateType.CELLULAR) {
         const go = await new Promise<boolean>((res) =>
           Alert.alert('Вы не в Wi-Fi', `Музей займёт ${formatBytes(entry?.packBytes) || 'немного места'}. Скачать через мобильный интернет?`, [
             { text: 'Отмена', style: 'cancel', onPress: () => res(false) },
@@ -136,7 +133,8 @@ export default function MuseumScreen() {
       forgetPack(id);
       reload();
     } catch (e: any) {
-      Alert.alert('Не получилось скачать', e?.message ?? 'Проверьте интернет и попробуйте ещё раз.');
+      if (Platform.OS === 'web') globalThis.alert(e?.message ?? 'Проверьте интернет и попробуйте ещё раз.');
+      else Alert.alert('Не получилось скачать', e?.message ?? 'Проверьте интернет и попробуйте ещё раз.');
     } finally {
       setDl(null);
     }
@@ -144,6 +142,9 @@ export default function MuseumScreen() {
 
   const remove = () => {
     if (dl) return;
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm('Удалить скачанные тексты музея?')) {removePack(id);setDownload(id,null);forgetPack(id);reload();} return;
+    }
     Alert.alert('Удалить скачанный музей?', 'Он останется в приложении, но без интернета не откроется.', [
       { text: 'Отмена', style: 'cancel' },
       {
@@ -243,7 +244,7 @@ export default function MuseumScreen() {
                 <Row
                   icon={Download}
                   title={dl ? `Скачиваем… ${dl}` : 'Скачать для офлайна'}
-                  sub={`${formatBytes(entry?.packBytes) || 'меньше 1 МБ'} · работает без интернета`}
+                  sub={`${formatBytes(entry?.packBytes) || 'меньше 1 МБ'} · ${Platform.OS === 'web' ? 'тексты без интернета' : 'работает без интернета'}`}
                   onPress={dl ? undefined : startDownload}
                   right={null}
                 />

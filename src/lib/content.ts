@@ -54,7 +54,7 @@ function cacheDir() {
 async function cacheRead<T>(name: string): Promise<T | null> {
   try {
     if (isWeb) {
-      const raw = globalThis.localStorage?.getItem(`content/${name}`);
+      const raw = globalThis.localStorage?.getItem(`test-museum/content/${name}`);
       return raw ? (JSON.parse(raw) as T) : null;
     }
     const f = new File(cacheDir(), name);
@@ -68,7 +68,7 @@ function cacheWrite(name: string, data: unknown) {
   try {
     const raw = JSON.stringify(data);
     if (isWeb) {
-      globalThis.localStorage?.setItem(`content/${name}`, raw);
+      globalThis.localStorage?.setItem(`test-museum/content/${name}`, raw);
       return;
     }
     const f = new File(cacheDir(), name);
@@ -104,6 +104,13 @@ function museumDir(id: string) {
 // Каждое скачивание пишет в новую папку. Маркер готовности — валидный pack.json.
 function packDirs(id: string): Directory[] {
   try {
+    if (isWeb) {
+      // На iPhone сохраняется текстовый пакет; медиа пока доступны онлайн.
+      const raw=JSON.stringify(pack);
+      globalThis.localStorage.setItem(`test-museum/download/${id}`,raw);
+      onProgress?.(1,1);
+      return {version:pack.version,bytes:new TextEncoder().encode(raw).length};
+    }
     const root = museumDir(id);
     if (!root.exists) return [];
     const versions = root.list().filter((d): d is Directory => d instanceof Directory && /^download-\d+-[a-z0-9]+$/.test(d.name));
@@ -114,12 +121,12 @@ function packDirs(id: string): Directory[] {
 }
 
 export function isDownloaded(id: string) {
-  if (isWeb) return false;
+  if (isWeb) {try{return !!globalThis.localStorage?.getItem(`test-museum/download/${id}`);}catch{return false;}}
   return packDirs(id).some((d) => new File(d, 'pack.json').exists);
 }
 
 async function readDownloaded(id: string): Promise<Pack | null> {
-  if (isWeb) return null;
+  if (isWeb) {try {const data=JSON.parse(globalThis.localStorage?.getItem(`test-museum/download/${id}`)??'null'); return isPack(data,id)?data:null;}catch{return null;}}
   for (const dir of packDirs(id)) {
     try {
       const file = new File(dir, 'pack.json');
@@ -166,7 +173,7 @@ export function prefetchPhotos(museumId: string, photos: (Photo | undefined)[]) 
 const downloading = new Set<string>();
 
 export async function downloadPack(id: string, onProgress?: (done: number, total: number) => void, minVersion?: number) {
-  if (isWeb) throw new Error('В браузере музей скачать нельзя, это работает в приложении для Android.');
+
   if (downloading.has(id)) throw new Error('Музей уже скачивается');
   downloading.add(id);
   let dir: Directory | undefined;
@@ -235,7 +242,7 @@ export async function downloadPack(id: string, onProgress?: (done: number, total
 }
 
 export function removePack(id: string) {
-  if (isWeb) return;
+  if (isWeb) {globalThis.localStorage?.removeItem(`test-museum/download/${id}`);return;}
   if (downloading.has(id)) throw new Error('Дождитесь окончания загрузки');
   const dir = museumDir(id);
   if (dir.exists) dir.delete();

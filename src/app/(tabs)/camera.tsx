@@ -1,9 +1,9 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import { Delete, ScanQrCode } from 'lucide-react-native';
+import { Camera as CameraIcon, Delete, ScanQrCode } from 'lucide-react-native';
 import React, { useCallback, useRef, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Btn, EmptyState, List, Row, Segmented, T, Thumb } from '@/components/ui';
@@ -23,7 +23,7 @@ export default function Camera() {
   const { catalog } = useCatalog();
   const museumId = state.lastMuseum;
   const { pack } = usePack(museumId);
-  const [mode, setMode] = useState<'num' | 'qr'>(museumId ? 'num' : 'qr');
+  const [mode, setMode] = useState<'num' | 'qr' | 'photo'>(museumId ? 'num' : 'qr');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
@@ -63,7 +63,7 @@ export default function Camera() {
   };
 
   /* Камера без музея: номера на табличках свои в каждом музее */
-  if (!museumId && mode === 'num') {
+  if (!museumId && mode !== 'qr') {
     const connected = catalog?.museums.filter((m) => m.connected) ?? [];
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12, paddingHorizontal: 20 }}>
@@ -84,10 +84,12 @@ export default function Camera() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12 }}>
       <View style={{ paddingHorizontal: 20 }}>
-        <Segmented
+        <T v="title" style={{marginBottom:12}}>Камера</T>
+        <Segmented<'num' | 'qr' | 'photo'>
           items={[
             { id: 'num', title: 'Номер' },
             { id: 'qr', title: 'QR-код' },
+            { id: 'photo', title: 'Фото' },
           ]}
           value={mode}
           onChange={(next) => { setError(''); setMode(next); }}
@@ -99,7 +101,9 @@ export default function Camera() {
         </Pressable>
       </View>
 
-      {mode === 'num' ? (
+      {mode === 'photo' && museumId ? (
+        <PhotoPane active={focused} museumId={museumId} />
+      ) : mode === 'num' ? (
         <View style={{ flex: 1, paddingHorizontal: 20 }}>
           <View style={{ marginTop: 10, height: 76, borderBottomWidth: 2, borderBottomColor: c.text, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <T style={{ fontFamily: fonts.bold, fontSize: 44, letterSpacing: 3, color: code ? c.text : c.line }}>{code || '000'}</T>
@@ -182,4 +186,39 @@ function QrPane({ active, onCode }: { active: boolean; onCode: (s: string) => vo
       </View>
     </View>
   );
+}
+
+function PhotoPane({active,museumId}:{active:boolean;museumId:string}) {
+ const c=useColors();
+ const {pack}=usePack(museumId);
+ const [permission,request]=useCameraPermissions();
+ const ref=useRef<CameraView>(null);
+ const [photo,setPhoto]=useState<string>();
+ const [ready,setReady]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+ const take=async()=>{
+  if(!ref.current||busy||!ready)return;
+  setBusy(true);setError('');
+  try{const item=await ref.current.takePictureAsync({quality:0.5});if(item?.uri)setPhoto(item.uri);else setError('Не удалось сделать снимок.');}
+  catch{setError('Не удалось сделать снимок. Попробуйте ещё раз.');}finally{setBusy(false);}
+ };
+ if(!permission?.granted)return <View style={{padding:20,gap:12}}>
+  <T v="body">Сфотографируйте экспонат, затем подтвердите его название. Снимок не отправляется на сервер.</T>
+  <Btn title="Разрешить камеру" onPress={request}/>
+ </View>;
+ if(photo)return <ScrollView style={{flex:1}} contentContainerStyle={{padding:20,gap:14}}>
+  <Image source={{uri:photo}} style={{width:'100%',height:180,borderRadius:16,backgroundColor:c.surface}} resizeMode="contain"/>
+  <T v="h3">Что на фотографии?</T><T v="body" color={c.text2}>Пока определяем экспонат вручную. Выберите его из списка, чтобы построить маршрут.</T>
+  <Btn title="Переснять" kind="dark" onPress={()=>{setPhoto(undefined);setReady(false);}}/>
+  {pack?.exhibits.map(e=><Btn key={e.id} title={e.title} sub={'№ '+e.id} kind="dark" onPress={()=>{setPhoto(undefined);setReady(false);router.push(`/threads/${museumId}?from=${e.id}`);}}/>)}
+ </ScrollView>;
+ return <View style={{flex:1,padding:20,gap:12}}>
+  <T v="body" color={c.text2}>Сфотографируйте то, что заинтересовало.</T>
+  <View style={{flex:1,minHeight:140,borderRadius:16,overflow:'hidden',backgroundColor:c.surface}}>
+   {active&&<CameraView ref={ref} style={{flex:1}} facing="back" onCameraReady={()=>setReady(true)} onMountError={()=>setError('Камера недоступна. Используйте номер или QR-код.')}/>}
+  </View>
+  {!!error&&<T color={c.danger}>{error}</T>}
+  <Btn title="Сделать фото" icon={CameraIcon} onPress={take} loading={busy} disabled={!ready||!active}/>
+ </View>;
 }
