@@ -1,9 +1,9 @@
-# Музеи России Lab
+# Test Museum (Lab)
 
 Экспериментальная ветка development. База: main, коммит 098375cb05309b2cb9bf0e87e431dffe13c7d552 (не изменён).
 
 - Android: ru.muzeirossii.app.lab. iOS: ru.muzeirossii.app.lab. Схема: muzei-lab.
-- Сборка Lab автоматически запускается после изменения development. APK хранится только в Actions → Lab - тестовый APK → Artifacts. Основной Releases и GitHub Pages не обновляются.
+- Сборка Test Museum автоматически запускается после изменения development. APK публикуется отдельным предварительным релизом test-museum-build-N (не помечается latest); файл test-museum.apk также сохраняется в Actions → Test Museum - APK → Artifacts. Стабильный релиз и GitHub Pages не обновляются. Техническая метка предварительного релиза указывает на main из-за ограничения GitHub Actions, точный development-коммит указан в описании релиза. Для обновления не использовать APK основной версии.
 - Пока установлен только тестовый ключ, повторная установка новой версии может потребовать удаления предыдущей Lab. Для постоянной подписи задать отдельные секреты LAB_ANDROID_KEYSTORE_BASE64, LAB_ANDROID_KEYSTORE_PASSWORD, LAB_ANDROID_KEY_ALIAS, LAB_ANDROID_KEY_PASSWORD. Не использовать ключ основной версии.
 - OTA по умолчанию отключено. Для подключения создать отдельный Expo-проект с slug muzei-rossii-lab в аккаунте romans-best-team; добавить переменную LAB_EXPO_PROJECT_ID и секрет LAB_EXPO_TOKEN (доступ к отдельному проекту), затем переменную LAB_OTA_ENABLED=true. Канал lab, runtime lab-native-..., основной Expo-проект запрещён. После подключения потребуется новая Lab APK с этим ID.
 - По умолчанию каталог и файлы музеев читаются из основного публичного источника без изменения. Для экспериментов с контентом задать LAB_MUZEI_CONTENT_URL и LAB_MUZEI_SITE_URL на отдельный тестовый источник. Не публиковать контент в основной GitHub Pages.

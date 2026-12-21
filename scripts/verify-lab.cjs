@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const config = require('../app.json').expo;
 const expand = require('../app.config.js');
 const resolved = expand({ config });
-assert.equal(resolved.name, 'Музеи России Lab');
+assert.equal(resolved.name, 'Test Museum');
 assert.equal(resolved.android.package, 'ru.muzeirossii.app.lab');
 assert.equal(resolved.ios.bundleIdentifier, 'ru.muzeirossii.app.lab');
 assert.equal(resolved.scheme, 'muzei-lab');
