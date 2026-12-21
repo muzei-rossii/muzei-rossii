@@ -41,6 +41,7 @@ export type Exhibit = {
   hall?: string; // id зала или ориентира
   title: string;
   year?: string;
+  tags?: string[]; // редакционные темы для персонального маршрута
   facts?: { label: string; value: string }[];
   photos: Photo[];
   text: Partial<Record<Level, string>>;

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
+import type { Thread } from '@/lib/thread';
 import { Level } from '@/data/types';
 import { dark, light, Palette } from '@/theme';
 
@@ -27,6 +28,7 @@ export type State = {
   seen: string[]; // "museumId/exhibitId"
   stamps: string[]; // музеи, где пройдена экскурсия
   downloads: Record<string, Download>;
+  threads: Record<string, Thread>;
 };
 
 const DEFAULT: State = {
@@ -43,9 +45,10 @@ const DEFAULT: State = {
   seen: [],
   stamps: [],
   downloads: {},
+  threads: {},
 };
 
-const KEY = 'muzei-rossii/state/v2';
+const KEY = 'test-museum/state/v2';
 
 type Ctx = {
   state: State;

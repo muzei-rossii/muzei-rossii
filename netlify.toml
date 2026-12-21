@@ -1,0 +1,17 @@
+[build]
+  command = "npm test && npm run typecheck && LAB_MUZEI_CONTENT_URL=\"$URL/content\" LAB_MUZEI_SITE_URL=\"$URL\" npm run build:web && node scripts/pwa.js dist && node --experimental-strip-types scripts/content.js dist/content"
+  publish = "dist"
+[build.environment]
+  NODE_VERSION = "22"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

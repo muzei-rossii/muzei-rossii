@@ -2,6 +2,7 @@ import * as Network from 'expo-network';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   ChevronLeft,
+  Compass,
   Download,
   ExternalLink,
   Frame,
@@ -186,6 +187,7 @@ export default function MuseumScreen() {
             <Row icon={Download} title={dl ? `Обновляем… ${dl}` : updateAvailable ? 'Доступно обновление музея' : 'Проверить обновления'} sub={updateAvailable ? 'Загрузить новую версию, сохранив текущую' : `Версия ${pack.version}`} onPress={dl ? undefined : updateAvailable ? startDownload : reloadCatalog} right={null} last />
           </List>
         )}
+        <Btn title={state.threads[id] ? 'Продолжить мой маршрут' : 'Мой маршрут'} sub="Экспонаты по вашим интересам" icon={Compass} style={{ marginTop: 16 }} onPress={() => router.push(`/threads/${id}`)} />
         {inside ? (
           <>
             {progress && progTour && (

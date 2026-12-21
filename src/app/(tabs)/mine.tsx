@@ -19,12 +19,14 @@ export default function Mine() {
 
   const progress = Object.entries(state.progress).sort((a, b) => b[1].updated - a[1].updated);
   const downloads = Object.entries(state.downloads);
-  const empty = !progress.length && !downloads.length && !state.favorites.length && !state.stamps.length;
+  const threads = Object.entries(state.threads).sort((a,b)=>b[1].updated-a[1].updated);
+  const empty = !threads.length && !progress.length && !downloads.length && !state.favorites.length && !state.stamps.length;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 32 }}>
       <T v="title">Мои</T>
 
+      {threads.map(([mid,t])=><Card key={'thread-'+mid} style={{marginTop:14}} onPress={()=>router.push(`/threads/${mid}`)}><T v="caption" color={c.muted}>Мой маршрут · {name(mid)}</T><T v="h3">{t.interest}</T><T v="body">Посещено: {t.visited.length}</T></Card>)}
       {progress.map(([mid, p]) => (
         <Card key={mid} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => router.push(`/museum/${mid}?here=1`)}>
           <View style={{ flex: 1 }}>

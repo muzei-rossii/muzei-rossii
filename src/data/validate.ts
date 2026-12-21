@@ -37,7 +37,7 @@ export function isPack(v: unknown, museumId: string, local = false): v is Pack {
   const exhibits = new Set(v.exhibits.map((e) => e.id));
   const tours = new Set(v.tours.map((t) => t.id));
   return v.exhibits.every((e) => title(e) && optional(e.hall, (h) => id(h) && halls.has(h)) &&
-    strings(e, ['year', 'question']) && optional(e.draft, bool) && arr(e.photos, (p) => photo(p, local)) &&
+    optional(e.tags, (tags) => arr(tags, str)) && strings(e, ['year', 'question']) && optional(e.draft, bool) && arr(e.photos, (p) => photo(p, local)) &&
     obj(e.text) && (str(e.text.short) || str(e.text.long)) && Object.values(e.text).every(str) &&
     optional(e.audio, (a) => obj(a) && Object.values(a).every((s) => media(s, local))) &&
     optional(e.facts, (a) => arr(a, (f) => obj(f) && str(f.label) && str(f.value)))) &&

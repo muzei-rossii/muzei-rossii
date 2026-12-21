@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmptyState, goBack, IconBtn, T } from '@/components/ui';
+import { Btn, EmptyState, goBack, IconBtn, T } from '@/components/ui';
 import { Photo } from '@/data/types';
 import { photoUri, prefetchPhotos, SITE_URL, usePack } from '@/lib/content';
 import { exhibitById, exhibitMeta, exhibitText, tourById } from '@/lib/museum';
@@ -143,6 +143,7 @@ export default function ExhibitScreen() {
               ))}
             </View>
           )}
+          {!tour && (e.tags?.length ?? 0) > 0 && <Btn title="Продолжить от этого экспоната" sub="Мой маршрут" style={{marginTop:18}} onPress={()=>router.push(`/threads/${museumId}?from=${id}`)} />}
           {e.draft && (
             <T v="small" color={c.muted} style={{ marginTop: 18 }}>
               Черновой текст, ждёт сверки с музеем.
