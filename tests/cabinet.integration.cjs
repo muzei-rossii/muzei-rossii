@@ -41,6 +41,14 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  assert.equal((await req('/api/museum/tv/restore','POST',{...restore,revision:restore.revision+1})).status,200);
  assert.equal((await (await req('/api/museum/tv/draft')).json()).pack.museum.about,old.museum.about);
  assert.equal((await (await req('/content/museums/tv/pack.json')).json()).museum.about,'Только тестовая запись');
+
+ assert.equal((await req('/api/museum/tv/draft','PUT',null)).status,400);
+ assert.equal((await req('/api/museum/tv/media','POST',{data:'data:image/png;base64,SGVsbG8='})).status,400);
+ const manager={login:'museumlead',role:'manager',password:editorPassword};
+ assert.equal((await req('/api/museum/tv/staff','POST',manager)).status,200);
+ const lead=await req('/api/login','POST',manager);
+ assert.equal(lead.status,200);
+ assert.equal((await req('/api/museum/tv/staff','POST',{...manager,login:'anotherlead'},lead.headers.get('set-cookie').split(';')[0])).status,403);
  console.log('PASS: draft, conflicts, publish, one-time QR, roles, cross-museum isolation, support, analytics.');
  }finally{child.kill();await new Promise(ok=>child.once('exit',ok));fs.rmSync(temp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

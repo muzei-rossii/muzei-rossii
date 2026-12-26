@@ -4,12 +4,14 @@ on:
   pull_request:
     branches: [main, development]
   push:
-    branches: [development]
+    branches: [main, development]
 permissions:
   contents: read
 jobs:
   checks:
     runs-on: ubuntu-latest
+    env:
+      MUSEUM_CHANNEL: ${{ github.ref_name == 'main' && 'main' || 'development' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -22,8 +24,22 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:cabinet
+      - run: node --test tests/snapshot.cjs
       - run: npm run typecheck
       - run: npm run build:private
+      - name: Verify web package
+        run: |
+          test -s dist/index.html
+          test -s dist/content/catalog.json
+          test -s dist/content/museums/tv/pack.json
+          test -z "$(find dist -name '*.sqlite*' -o -name '.env*' -o -name 'server.cjs')"
       - name: Dependency audit
         if: always()
         run: npm audit --omit=dev --audit-level=high
+      - name: Package web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: museum-web-${{ github.ref_name == 'main' && 'main' || 'test' }}-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

@@ -1,4 +1,5 @@
 'use strict';
+process.umask(0o077);
 const http=require('node:http'), fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{DatabaseSync}=require('node:sqlite');
 const QR=require('qrcode');
 const {isPack,isCatalog}=require('../src/data/validate.ts');
@@ -25,7 +26,7 @@ if(!q('SELECT login FROM users LIMIT 1')){if(!pw||pw.length<12)throw new Error('
 for(const m of base.museums){const f=path.join(root,'content/museums',m.id,'pack.json');if(fs.existsSync(f)){const p=fs.readFileSync(f,'utf8');run('INSERT OR IGNORE INTO museums(id,draft,published,revision) VALUES(?,?,?,?)',m.id,p,p,JSON.parse(p).version)}}
 function json(res,n,data){res.writeHead(n,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}
 function error(n,m){throw Object.assign(new Error(m),{status:n})}
-async function body(req){let a=[];let n=0;for await(const s of req){n+=s.length;if(n>2_000_000)error(413,'Слишком большой файл');a.push(s)}try{return JSON.parse(Buffer.concat(a).toString()||'{}')}catch{error(400,'Некорректный JSON')}}
+async function body(req){let a=[];let n=0;for await(const s of req){n+=s.length;if(n>2_000_000)error(413,'Слишком большой файл');a.push(s)}try{const data=JSON.parse(Buffer.concat(a).toString()||'{}');if(!data||typeof data!=='object'||Array.isArray(data))throw Error();return data}catch{error(400,'Некорректный JSON')}}
 function auth(req){const token=(req.headers.cookie||'').match(/(?:^|; )museum_session=([a-f0-9]{64})/);return token&&q('SELECT users.* FROM sessions JOIN users USING(login) WHERE token=? AND expires>?',token[1],Date.now())}
 function requireUser(req,mid,roles){const u=auth(req);if(!u)error(401,'Войдите в кабинет');if(u.role!=='platform'&&(u.mid!==mid||!roles.includes(u.role)))error(403,'Недостаточно прав');return u}
 const safeId=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(x)&&!['constructor','prototype','__proto__'].includes(x.toLowerCase());
@@ -36,12 +37,13 @@ const loginAttempts=new Map();
 const mediaRoot=path.resolve(process.env.MUSEUM_MEDIA||path.join(__dirname,'media'));fs.mkdirSync(mediaRoot,{recursive:true});
 
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.mp3':'audio/mpeg','.ico':'image/x-icon','.woff2':'font/woff2','.ttf':'font/ttf','.webp':'image/webp'};
-function serve(res,folder,file){const full=path.resolve(folder,file);if(!full.startsWith(folder+path.sep)||!fs.existsSync(full)||!fs.statSync(full).isFile())return false;res.writeHead(200,{'Content-Type':types[path.extname(full)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':'no-cache','X-Robots-Tag':'noindex, nofollow'});fs.createReadStream(full).pipe(res);return true}
+function serve(res,folder,file){const full=path.resolve(folder,file);if(!full.startsWith(folder+path.sep)||!fs.existsSync(full)||!fs.statSync(full).isFile())return false;res.writeHead(200,{'Content-Type':types[path.extname(full)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':folder===mediaRoot?'private, no-store':'no-cache','X-Robots-Tag':'noindex, nofollow'});fs.createReadStream(full).pipe(res);return true}
 const quotas=new Map();
 setInterval(()=>{
  const now=Date.now();
  for(const map of [quotas,loginAttempts])for(const [k,v] of map)if(now-v.t>600000)map.delete(k);
  run('DELETE FROM sessions WHERE expires<=?',now);
+ run('DELETE FROM codes WHERE expires<=? OR used=1',now);
 },600000).unref();
 const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost'),p=url.pathname,m=req.method;
@@ -80,12 +82,21 @@ const server=http.createServer(async(req,res)=>{try{
  db.exec('BEGIN IMMEDIATE');try{run('DELETE FROM sessions WHERE login=?',b.login);run('DELETE FROM users WHERE login=? AND mid=?',b.login,mid);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  return json(res,200,{ok:true})}
  if(m!=='POST')error(405,'Метод недоступен');
+ if(b.role==='manager'&&u.role!=='platform')error(403,'Руководителя назначает администратор платформы');
  if(!safeId(b.login)||!['manager','editor','analyst'].includes(b.role)||typeof b.password!=='string'||b.password.length<12||b.password.length>256||q('SELECT login FROM users WHERE login=?',b.login))error(400,'Проверьте логин, роль и пароль (12+ символов)');run('INSERT INTO users VALUES(?,?,?,?)',b.login,hash(b.password),b.role,mid);return json(res,200,{ok:true})}
  if(action==='codes'&&m==='POST'){if(!r.published)error(400,'Сначала опубликуйте музей');const code=crypto.randomBytes(16).toString('hex');run('INSERT INTO codes(code,mid,expires) VALUES(?,?,?)',code,mid,Date.now()+600000);const url='/visit/'+mid+'/'+code;return json(res,200,{code,expires:600,url,qr:await QR.toDataURL('http'+(process.env.HTTPS_PROXY_MODE==='1'?'s':'')+'://'+req.headers.host+url)})}
- if(action==='media'&&m==='POST'){const b=await body(req);const match=typeof b.data==='string'&&b.data.match(/^data:(image\/jpeg|image\/png|image\/webp|audio\/mpeg);base64,([A-Za-z0-9+/=]+)$/);if(!match)error(400,'Недопустимый формат');const bytes=Buffer.from(match[2],'base64'),ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','audio/mpeg':'mp3'}[match[1]];if(!bytes.length||bytes.length>1000000)error(400,'До 1 МБ');const id=crypto.randomBytes(16).toString('hex')+'.'+ext;fs.mkdirSync(path.join(mediaRoot,mid),{recursive:true});fs.writeFileSync(path.join(mediaRoot,mid,id),bytes,{flag:'wx'});return json(res,201,{src:'media/'+id})}
+ if(action==='media'&&m==='POST'){const b=await body(req);const match=typeof b.data==='string'&&b.data.match(/^data:(image\/jpeg|image\/png|image\/webp|audio\/mpeg);base64,([A-Za-z0-9+/=]+)$/);if(!match)error(400,'Недопустимый формат');const bytes=Buffer.from(match[2],'base64'),ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','audio/mpeg':'mp3'}[match[1]];if(!bytes.length||bytes.length>1000000)error(400,'До 1 МБ');const signature=bytes.subarray(0,12).toString('hex');
+ const matches={
+   jpg:signature.startsWith('ffd8ff'),
+   png:signature.startsWith('89504e470d0a1a0a'),
+   webp:signature.startsWith('52494646')&&signature.endsWith('57454250'),
+   mp3:signature.startsWith('494433')||(bytes[0]===255&&(bytes[1]&224)===224)
+ };
+ if(!matches[ext])error(400,'Проверьте формат файла');
+ const id=crypto.randomBytes(16).toString('hex')+'.'+ext;fs.mkdirSync(path.join(mediaRoot,mid),{recursive:true});fs.writeFileSync(path.join(mediaRoot,mid,id),bytes,{flag:'wx'});return json(res,201,{src:'media/'+id})}
  if(action==='qr'&&m==='POST'){const b=await body(req);if(!safeId(b.id)||!JSON.parse(r.draft).exhibits.some(x=>x.id===b.id))error(400,'Экспонат не найден');const url='/e/'+mid+'/'+b.id;return json(res,200,{url,qr:await QR.toDataURL('http'+(process.env.HTTPS_PROXY_MODE==='1'?'s':'')+'://'+req.headers.host+url)})}
  if(action==='analytics'&&m==='GET')return json(res,200,{totals:all('SELECT kind,count(*) n FROM events WHERE mid=? GROUP BY kind',mid),days:all('SELECT day,count(*) n FROM events WHERE mid=? AND kind=? GROUP BY day ORDER BY day DESC LIMIT 60',mid,'visit'),items:all('SELECT item,count(*) n FROM events WHERE mid=? AND kind=? GROUP BY item ORDER BY n DESC LIMIT 20',mid,'exhibit')});}
- if(p.startsWith('/content/museums/')){const t=p.match(/^\/content\/museums\/([a-z0-9_-]+)\/media\/([a-f0-9]{32}\.(?:jpg|png|webp|mp3))$/i);if(t){const r=q('SELECT published FROM museums WHERE id=?',t[1]);const u=auth(req);if((r?.published&&r.published.includes('media/'+t[2]))||(u&&(u.role==='platform'||u.mid===t[1]))){if(serve(res,mediaRoot,t[1]+'/'+t[2]))return}error(404,'Нет файла')}}
+ if(p.startsWith('/content/museums/')){const t=p.match(/^\/content\/museums\/([a-z0-9_-]+)\/media\/([a-f0-9]{32}\.(?:jpg|png|webp|mp3))$/i);if(t){const r=q('SELECT published FROM museums WHERE id=?',t[1]);const u=auth(req);if((r?.published&&r.published.includes('media/'+t[2]))||(u&&(u.role==='platform'||u.mid===t[1]))){res.setHeader('Cross-Origin-Resource-Policy','same-origin');if(serve(res,mediaRoot,t[1]+'/'+t[2]))return}error(404,'Нет файла')}}
  if(p.startsWith('/api/'))error(404,'Нет такого метода');
  if(p==='/cabinet'||p==='/cabinet/')return serve(res,__dirname,'index.html');
  if(p.startsWith('/cabinet/')){if(['app.js','style.css'].includes(p.slice(9))&&serve(res,__dirname,p.slice(9)))return;error(404,'Нет файла')}
