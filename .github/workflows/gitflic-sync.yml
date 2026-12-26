@@ -1,0 +1,43 @@
+name: Sync GitFlic
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, development]
+permissions:
+  contents: read
+concurrency:
+  group: gitflic-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sync branches without force
+        env:
+          GITFLIC_TOKEN: ${{ secrets.GITFLIC_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GITFLIC_TOKEN"
+          git -c http.extraHeader="AUTHORIZATION: bearer $GH_TOKEN" fetch origin refs/heads/main:refs/remotes/origin/main refs/heads/development:refs/remotes/origin/development
+          unset GH_TOKEN
+          helper="$(mktemp)"
+          trap 'rm -f "$helper"' EXIT
+          printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) printf "%s\\n" "id5520587";; *Password*) printf "%s\\n" "$GITFLIC_TOKEN";; esac' > "$helper"
+          chmod 700 "$helper"
+          export GIT_ASKPASS="$helper" GIT_TERMINAL_PROMPT=0
+          for branch in main development; do
+            repo=muzei-rossii
+            if [ "$branch" = development ]; then repo=muzei-rossii-test; fi
+            url="https://gitflic.ru/project/id5520587/$repo.git"
+            git push "$url" "refs/remotes/origin/$branch:refs/heads/$branch"
+            expected="$(git rev-parse "refs/remotes/origin/$branch")"
+            actual="$(git ls-remote "$url" "refs/heads/$branch" | cut -f1)"
+            test "$expected" = "$actual"
+            echo "$branch verified: $actual"
+          done
