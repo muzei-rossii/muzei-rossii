@@ -31,7 +31,7 @@ export default function Stops() {
       header={<Header title={isPreview?"Экскурсии":"Текущая экскурсия"} onBack={()=>isPreview?(router.canGoBack()?router.back():router.replace(`/tours/${museumId}`)):open(cur)}/>}
       footer={
         // Панель под списком, а не поверх него: последние остановки не закрываются
-        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 16, backgroundColor: c.bg, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: c.line }}>
+        <View style={{ width:'100%',maxWidth:720,alignSelf:'center',paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 16, backgroundColor: c.bg, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: c.line }}>
           <Btn title={isPreview?"Начать экскурсию":"Вернуться к экскурсии"} onPress={start}/>
         </View>
       }>
@@ -43,14 +43,15 @@ export default function Stops() {
         {tour.stops.map((sid, n) => {
           const e = exhibitById(pack, sid);
           const state = !isPreview&&n===cur?'now':'next';
-          const bg = state === 'now' ? c.accent : c.inverse;
-          const fg = state === 'now' ? c.onAccent : state === 'next' ? c.onInverse : c.muted;
+          const bg = state === 'now' ? c.accent : c.surface2;
+          const fg = state === 'now' ? c.onAccent : c.text;
           return (
             <Pressable
               key={sid}
               accessibilityRole="button"
+              accessibilityState={{selected:state==='now',disabled:isPreview}}
               onPress={isPreview?undefined:()=>open(n)} disabled={isPreview}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderBottomColor: c.line }}>
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical:10, minHeight: 66, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderBottomColor: c.line }}>
               <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
                 <T v="caption" color={fg} style={{ fontSize: 14 }}>
                   {n + 1}
@@ -61,7 +62,7 @@ export default function Stops() {
                   {e?.title ?? `№ ${sid}`}
                 </T>
                 <T v="small" color={c.muted} style={{ marginTop: 2 }}>
-                  {[`№ ${sid}`, e ? hallTitle(pack, e.hall) : undefined, state === 'now' ? 'сейчас' : undefined].filter(Boolean).join(' · ')}
+                  {[`№ ${sid}`, e ? hallTitle(pack, e.hall) : undefined, state === 'now' ? 'Текущая остановка' : undefined].filter(Boolean).join(' · ')}
                 </T>
               </View>
             </Pressable>

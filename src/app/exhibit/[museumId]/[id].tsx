@@ -181,7 +181,7 @@ export default function ExhibitScreen() {
         <View style={{width:'100%',maxWidth:700,alignSelf:'center',paddingHorizontal:14,paddingTop:9,gap:5}}>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
             <T v="caption" color={c.muted} style={{flex:1}}>{isCurrent&&player.timing?clock(player.timing.current)+' / '+clock(player.timing.total):isCurrent?(playing?'Идёт рассказ':player.progress>=1?'Рассказ завершён':'Пауза'):'Аудиорассказ'}</T>
-            {tour&&<Pressable accessibilityRole="switch" accessibilityLabel="Автопереход" aria-checked={auto} accessibilityState={{checked:auto}} onPress={()=>setAuto(!auto)} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:44,paddingLeft:4}}>
+            {tour&&<Pressable accessibilityRole="switch" accessibilityLabel="Автопереход" accessibilityHint="После рассказа автоматически открыть следующую остановку" aria-checked={auto} accessibilityState={{checked:auto}} onPress={()=>setAuto(!auto)} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:44,paddingLeft:4}}>
               <T v="caption" color={c.text}>Автопереход</T>
               <View style={{width:38,height:23,borderRadius:13,backgroundColor:auto?c.accent:c.line,padding:3,justifyContent:'center',alignItems:auto?'flex-end':'flex-start'}}><View style={{width:17,height:17,borderRadius:9,backgroundColor:auto?c.onAccent:c.muted}}/></View>
             </Pressable>}
@@ -196,13 +196,13 @@ export default function ExhibitScreen() {
             <View style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:width<360?5:12}}>
               {[-10,0,10].map(delta=>delta===0?<Pressable key={delta} accessibilityRole="button" accessibilityLabel={playing?'Пауза':'Слушать рассказ'} onPress={()=>isCurrent?player.toggle():play()} style={{width:54,height:54,borderRadius:27,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>
                 {playing?<Pause size={23} color={c.onAccent} fill={c.onAccent}/>:<Play size={23} color={c.onAccent} fill={c.onAccent}/>}
-              </Pressable>:<Pressable key={delta} accessibilityRole="button" accessibilityLabel={delta<0?'Назад на 10 секунд':'Вперёд на 10 секунд'} accessibilityState={{disabled:!canSeek}} disabled={!canSeek} onPress={()=>player.seek(delta)} style={{width:48,minHeight:48,alignItems:'center',justifyContent:'center',opacity:canSeek?1:.4}}>
+              </Pressable>:<Pressable key={delta} accessibilityRole="button" accessibilityLabel={delta<0?'Назад на 10 секунд':'Вперёд на 10 секунд'} accessibilityState={{disabled:!canSeek}} disabled={!canSeek} onPress={()=>player.seek(delta)} style={{width:width<360?44:48,minHeight:48,alignItems:'center',justifyContent:'center',opacity:canSeek?1:.4}}>
                 {delta<0?<RotateCcw color={c.text} size={19}/>:<RotateCw color={c.text} size={19}/>}<T v="caption" color={c.muted}>10 с</T>
               </Pressable>)}
             </View>
-            <View style={{width:48}}/>
+            <View style={{width:width<360?24:48}}/>
           </View>
-          {tour&&next&&<T v="caption" numberOfLines={1} color={c.text2}>Затем · {next.title}</T>}
+          {tour&&next&&<T v="caption" numberOfLines={1} color={c.text2}>Далее · {next.title}</T>}
           {tour&&<View style={{flexDirection:'row',gap:8,paddingTop:4}}>
             <Btn title="Назад" kind="dark" disabled={index===0} onPress={previous} style={{flex:1,minHeight:48,paddingHorizontal:5}}/>
             <Btn title={next?'Дальше':'Завершить'} onPress={()=>goNext(!!next&&auto&&playing)} style={{flex:1,minHeight:48,paddingHorizontal:6}}/>

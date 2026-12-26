@@ -40,11 +40,11 @@ export default function MapScreen() {
         <IconBtn icon={ChevronLeft} label="Назад" overlay onPress={goBack} />
         {!passport&&<Pressable accessibilityRole="button" onPress={()=>params.from==='list'?goBack():router.replace('/museums')} style={{padding:13,borderRadius:24,backgroundColor:c.overlay,flexDirection:'row',gap:6,alignItems:'center'}}><ListIcon color='#FFFFFF' size={18}/><T color='#FFFFFF' v="caption">Список</T></Pressable>}
       </View>
-      {(status!=='ready'||!points.length)&&<ScrollView style={{position:"absolute",top:insets.top+68,bottom:insets.bottom,left:12,right:12,backgroundColor:c.bg,borderRadius:18,zIndex:2}} contentContainerStyle={{padding:18,gap:12}}>
+      {(status!=='ready'||!points.length)&&<ScrollView style={{position:"absolute",top:insets.top+68,bottom:insets.bottom,left:12,right:12,backgroundColor:c.bg,borderRadius:18,zIndex:2}} contentContainerStyle={{width:"100%",maxWidth:720,alignSelf:"center",padding:18,gap:12}}>
         <T v="h3">{!points.length?'Музеи на карте':status==='loading'?'Загружаем карту улиц…':'Карта улиц недоступна'}</T>
         <T v="small" color={c.muted}>{points.length?'Ниже доступна схема и список с адресами.':'Здесь появятся музеи, когда будут доступны данные.'}</T>
         <OfflineMap points={points} open={id=>router.push("/museum/"+id)}/>
-        {status==='error'&&points.length>0&&<Btn title="Попробовать загрузить карту снова" kind="dark" onPress={()=>{setStatus('loading');setAttempt(n=>n+1)}}/>}
+        {status==='error'&&points.length>0&&<Btn title="Загрузить карту снова" kind="dark" onPress={()=>{setStatus('loading');setAttempt(n=>n+1)}}/>}
         <List>{museums.map((m,i)=><Row key={m.id} title={(i+1)+'. '+m.name} sub={m.address} onPress={()=>router.push(`/museum/${m.id}`)}/>)}</List>
       </ScrollView>}
       {status==='ready' && sel && (

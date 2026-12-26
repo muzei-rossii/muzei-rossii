@@ -2,7 +2,7 @@
   "expo": {
     "name": "Test Museum",
     "slug": "muzei-rossii-lab",
-    "version": "0.6.5",
+    "version": "0.6.6",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "muzei-lab",
@@ -11,11 +11,11 @@
     "ios": {
       "bundleIdentifier": "ru.muzeirossii.app.lab",
       "supportsTablet": true,
-      "buildNumber": "11"
+      "buildNumber": "12"
     },
     "android": {
       "package": "ru.muzeirossii.app.lab",
-      "versionCode": 1011,
+      "versionCode": 1012,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

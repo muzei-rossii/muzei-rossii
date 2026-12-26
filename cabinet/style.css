@@ -7,3 +7,42 @@
 :focus-visible{outline:3px solid #3475cd;outline-offset:2px}
 .content,.card,.field,.row>*,.top>*{min-width:0;overflow-wrap:anywhere}
 @media(max-width:520px){.actions,.row{flex-wrap:wrap}.actions>button{flex:auto}input,select,textarea{font-size:16px;max-width:100%}.list button{min-height:48px}}
+
+/* Shorter navigation and consistent touch targets for editors. */
+.actions{align-items:center}
+button,select{min-height:44px}
+nav button.active{font-weight:650}
+@media(max-width:980px){
+ .top{flex-direction:column}
+ .content{padding:18px}
+ .grid{grid-template-columns:1fr}
+ .actions{width:100%}
+ .actions .tag{margin-right:auto}
+ #draft-state{flex:1 0 auto}
+}
+@media(max-width:760px){
+ aside{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px 16px 8px;align-items:center}
+ aside .brand{margin:0}
+ aside select,aside nav{grid-column:1/-1;margin:0}
+ aside>div:last-child{grid-row:1;grid-column:2;margin:0!important}
+ aside nav{padding-bottom:5px}
+ nav button.active{box-shadow:inset 0 -3px var(--accent)}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .metric{padding:12px;font-size:13px;background:var(--bg)}
+ .metric b{font-size:24px}
+ .login .card{padding:20px}
+}
+@media(max-width:520px){
+ .actions>button{flex:1 0 100%}
+ .content{padding:14px}
+ .card{padding:14px}
+ .top{margin-bottom:14px}
+}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--bg:#101115;--ink:#f6f7fa;--muted:#b9bdc9;--line:#393b44;--accent:#ce123e}
+ .card,.metric,.login{background:#1b1c22}
+ .metric,.empty,input,select,textarea,.list button,button.secondary,.bar,#filter{background:#292b34;color:var(--ink);border-color:var(--line)}
+ .tag,.danger{background:#492331;color:#ffc3d1}
+ a{color:#ff95ae}
+ :focus-visible{outline-color:#95baff}
+}

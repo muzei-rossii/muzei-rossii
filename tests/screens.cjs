@@ -9,11 +9,12 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  try{
  fs.mkdirSync('screens',{recursive:true});
  for(const [width,height,colorScheme] of [[320,680,'light'],[390,844,'dark'],[768,1024,'light'],[1366,800,'light']]){
- const p=await browser.newPage({viewport:{width,height},colorScheme,serviceWorkers:'block'});
+ const p=await browser.newPage({viewport:{width,height},colorScheme});
  p.setDefaultTimeout(5000);
+ await p.addInitScript(theme=>{if(window===window.top){const key='test-museum/state/v2';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),theme}))}},colorScheme);
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- for(const route of ['welcome','home','museum/tv','threads/tv','tours/tv','stops/tv/overview','map','mine','profile','cabinet/']){
+ for(const route of ['welcome','home','museum/tv','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','cabinet/']){
  await p.goto('http://127.0.0.1:8787/'+route,{waitUntil:'domcontentloaded'});
  if(route==='cabinet/'){
  await p.fill('#f-login','admin');
@@ -21,10 +22,23 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.click('#login button');
  await p.waitForSelector('#panel .card');
  }
- await p.waitForTimeout(1250);
+ await p.waitForFunction(()=>document.body.innerText.trim().length>0);
+ await p.waitForTimeout(900);
  await p.evaluate(()=>document.fonts.ready);
- const name=width+'-'+route.replaceAll('/','-');
+ const name=width+'-'+route.split('?')[0].replaceAll('/','-');
  await p.screenshot({path:'screens/'+name+'.png'});
+ if(route.startsWith('exhibit/')){
+  const toggle=p.getByRole('switch',{name:'Автопереход'});
+  const before=await toggle.getAttribute('aria-checked');
+  await toggle.click();
+  if(!before||before===await toggle.getAttribute('aria-checked'))errors.push('auto advance switch');
+  await toggle.click();
+ }
+ if(route==='cabinet/'){
+  await p.click('[data-section="exhibits"]');
+  await p.waitForSelector('#filter');
+  await p.screenshot({path:'screens/'+width+'-editor.png'});
+ }
  const info=await p.evaluate(()=>[document.body.innerText.trim().length,document.documentElement.scrollWidth]);
  console.log(name,...info);
  if(!info[0]||info[1]>width+1)errors.push(name);

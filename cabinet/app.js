@@ -30,6 +30,13 @@ async function load(){if(mid&&user.role!=='analyst'){let r=await api('museum/'+m
 function mark(){pending=false;dirty=true;status();notify('Изменения в черновике. Не забудьте сохранить.')}
 function render(){const allowed=user.role==='analyst'?['analytics']:Object.keys(labels).filter(k=>(!['requests','new'].includes(k)||user.role==='platform')&&(!['staff'].includes(k)||user.role!=='editor'));root.innerHTML='<div class="shell"><aside><div class="brand">Музеи России<span>Кабинет учреждений · тест</span></div><select id="museum-select" aria-label="Музей">'+user.museums.map(x=>'<option value="'+esc(x.id)+'" '+(mid===x.id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><nav>'+allowed.map(k=>'<button type="button" data-section="'+k+'" class="'+(section===k?'active':'')+'">'+labels[k]+'</button>').join('')+'</nav><div style="margin-top:20px">'+button('Выйти','logout')+'</div></aside><div class="content"><div class="top"><div><p class="muted">'+esc(pack?.museum.name||user.museums.find(x=>x.id===mid)?.name||'Платформа')+'</p><h1>'+labels[section]+'</h1></div><div class="actions">'+(pack&&user.role!=='analyst'?'<span class="tag">'+(published?'Есть опубликованная версия':'Не опубликован')+'</span>'+'<span id="draft-state" role="status"></span>'+button('Сохранить черновик','save')+(user.role!=='editor'?button('Опубликовать','publish','primary'):''):'')+'</div></div><div id="panel"></div></div></div>';
  $('#museum-select').onchange=async e=>{if(saving){e.target.value=mid;return}if((dirty||pending)&&!confirm('Несохранённые изменения будут потеряны. Продолжить?')){e.target.value=mid;return}mid=e.target.value;await load()};
+ const current=$('nav button.active');
+ if(current){
+  current.setAttribute('aria-current','page');
+  const nav=$('nav');
+  if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=current.offsetLeft-nav.offsetLeft-(nav.clientWidth-current.offsetWidth)/2;
+  else if(current.offsetTop+current.offsetHeight>$('aside').clientHeight)$('aside').scrollTop=current.offsetTop-120;
+ }
  status();renderPanel(); }
 async function renderPanel(){const p=$('#panel');if(!p)return;try{
  if(section==='new'){p.innerHTML=card('Новый музей','<form id="new" class="fields">'+field('id','ID (латиница)')+field('name','Название')+field('city','Город')+field('address','Адрес')+'<div class="grid">'+field('lat','Широта','','number','step="any"')+field('lon','Долгота','','number','step="any"')+'</div><button class="primary">Создать черновик</button></form>');$('#new').onsubmit=async e=>{e.preventDefault();await api('museums','POST',Object.fromEntries(new FormData(e.target)));await init()};return}

@@ -221,9 +221,9 @@ function MuseumAddress({address,detail,onRoute}:{address?:string;detail?:string;
  const c=useColors();
  const {state}=useStore();
  const {width}=useWindowDimensions();
- return <View style={{flexDirection:width<360&&state.largeText?'column':'row',alignItems:'center',gap:10,paddingVertical:12}}>
-  <View style={{flex:1,flexDirection:'row',alignItems:'flex-start',gap:8,alignSelf:'stretch',paddingVertical:4}}><MapPin size={19} color={c.muted}/><View style={{flex:1,gap:4}}><T v="small">{address||'Адрес уточняется'}</T>{detail&&<T v="caption" color={c.muted}>{detail}</T>}</View></View>
-  <Pressable accessibilityRole="button" accessibilityLabel="Как добраться" onPress={onRoute} style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:48,paddingHorizontal:12,borderRadius:13,backgroundColor:c.surface2,opacity:pressed?.7:1})}><Navigation size={19} color={c.text}/><T v="caption">Маршрут</T></Pressable>
+ return <View style={{flexDirection:width<360||state.largeText?'column':'row',alignItems:'center',gap:10,paddingVertical:12}}>
+  <View style={{flex:width<360||state.largeText?undefined:1,flexDirection:'row',alignItems:'flex-start',gap:8,alignSelf:'stretch',paddingVertical:4}}><MapPin size={19} color={c.muted}/><View style={{flex:1,gap:4}}><T v="small">{address||'Адрес уточняется'}</T>{detail&&<T v="caption" color={c.muted}>{detail}</T>}</View></View>
+  <Pressable accessibilityRole="button" accessibilityLabel="Как добраться" onPress={onRoute} style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,alignSelf:width<360||state.largeText?'stretch':'center',minHeight:44,paddingHorizontal:12,borderRadius:13,backgroundColor:c.surface2,opacity:pressed?.7:1})}><Navigation size={19} color={c.text}/><T v="caption">{width<360||state.largeText?'Как добраться':'Маршрут'}</T></Pressable>
  </View>;
 }
 

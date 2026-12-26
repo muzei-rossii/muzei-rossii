@@ -38,18 +38,18 @@ export default function Welcome() {
         <Edition title="Музеи России" kind="thread" detail="Ваш маршрут начинается здесь"/>
 
         <T v="body" color={c.text2} style={{ marginTop: 12, fontSize: 17, lineHeight: 26 }}>
-          Экскурсии по музеям в телефоне. Бесплатно и без регистрации.
+          Выберите экскурсию или соберите свой маршрут по экспонатам. Регистрация не нужна.
         </T>
         <View style={{ marginTop: 28, gap: 18 }}>
           <Feature icon={Headphones} title="Аудиогид по экспозиции" sub="Коротко, подробно или для детей" />
-          <Feature icon={ScanQrCode} title="Номер или QR с таблички" sub="Откройте карточку и включите рассказ" />
+          <Feature icon={ScanQrCode} title="Номер или QR-код" sub="Откройте карточку и включите рассказ" />
           <Feature icon={WifiOff} title="Работает без интернета" sub="Музей можно скачать заранее" />
         </View>
       </TopScroll>
       <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: insets.bottom + 24,maxWidth:720,width:'100%',alignSelf:'center' }}>
         <View style={{ gap: 10 }}>
           <Btn title="Показать музеи рядом" sub="спросим доступ к геолокации" onPress={nearby} loading={busy} />
-          <Btn title="Выбрать город самому" kind="dark" onPress={manual} />
+          <Btn title="Выбрать город" kind="dark" onPress={manual} />
           <Pressable onPress={() => {set({onboarded:true,useLocation:false});router.replace('/home');}} style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <T v="strong" color={c.muted} style={{ fontSize: 15 }}>
               Продолжить без геолокации
