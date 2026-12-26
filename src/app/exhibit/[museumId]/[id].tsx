@@ -106,7 +106,7 @@ export default function ExhibitScreen() {
   const leave=()=>{if(tour){player.close();router.dismissTo(`/museum/${museumId}`);}else if(router.canGoBack())goBack();else router.replace(inThread?`/threads/${museumId}`:`/museum/${museumId}`);};
   const favorite=()=>toggleFavorite({key,title:e.title,museumId,exhibitId:e.id});
   const share=()=>Share.share({ message: `${e.title}: ${SITE_URL}/e/${museumId}/${e.id}` }).catch(()=>{});
-  const advanceThread=()=>{markSeen(key);const active=state.threads[museumId];if(active){const option=recommendations(pack,active,{favorites:state.favorites.filter(f=>f.museumId===museumId&&f.exhibitId).map(f=>f.exhibitId!)})[0];if(option?.exhibit.id===id)set({threads:{...state.threads,[museumId]:visit(active,option)}});}player.close();router.dismissTo(`/threads/${museumId}`);};
+  const advanceThread=()=>{markSeen(key);const active=state.threads[museumId];if(active){const option=recommendations(pack,active,{favorites:state.favorites.filter(f=>f.museumId===museumId&&f.exhibitId).map(f=>f.exhibitId!)}).find(x=>x.exhibit.id===id);if(option)set({threads:{...state.threads,[museumId]:visit(active,option)}});}player.close();router.dismissTo(`/threads/${museumId}`);};
   const playing=isCurrent&&player.playing;
   const canSeek=isCurrent&&player.canSeek;
   const long = text.length > 320;

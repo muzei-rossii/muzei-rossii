@@ -1,3 +1,5 @@
+import {YearBook} from '@/components/visit-plans';
+import {View} from 'react-native';
 import React from 'react';
 import {router,useLocalSearchParams} from 'expo-router';
 import {Bookmark,Download,History,Heart,Route} from 'lucide-react-native';
@@ -12,8 +14,8 @@ export default function Collection(){
  const name=(id:string)=>catalog?.museums.find(m=>m.id===id)?.name??id;
  const empty=(title:string,text:string)=><EmptyState icon={Bookmark} title={title} text={text} action="Посмотреть музеи" onAction={()=>router.push('/home')}/>;
  return <Screen header={<Header title={labels[section]??'Мои музеи'} onBack={()=>router.canGoBack()?router.back():router.replace('/mine')}/>}>
-  <T v="title">{labels[section]??'Мои музеи'}</T>
-  {section==='passport'&&<PassportPanel section="overview"/>}
+  {section!=='passport'&&<T v="title">{labels[section]??'Мои музеи'}</T>}
+  {section==='passport'&&<><View style={{marginTop:16}}><YearBook/></View><PassportPanel section="overview"/></>}
   {section==='achievements'&&<PassportPanel section="awards"/>}
   {section==='history'&&<>
     <PassportPanel section="history"/>

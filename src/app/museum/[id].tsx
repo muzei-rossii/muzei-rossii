@@ -1,3 +1,4 @@
+import {PlanButton} from '@/components/visit-plans';
 import {Reveal} from '@/components/reveal';
 
 import { TopScroll } from '@/components/top-scroll';
@@ -105,7 +106,8 @@ export default function MuseumScreen() {
           ) : null}
           <EmptyState icon={Info} title="У музея пока нет гида" text="Покажем адрес и маршрут. Гиды подключаем по очереди." />
           <Card style={{marginBottom:12}}><Row icon={Frame} title="Выставки" onPress={()=>router.push(`/exhibitions?museumId=${id}`)} last/></Card>
-          {passport}
+          <PlanButton id={id}/>
+        {passport}
         </ScrollViewWithHero>
         {actions}
       </View>
@@ -191,6 +193,7 @@ export default function MuseumScreen() {
           </Pressable>
           {pack.exhibits.some(isThreadObject)&&<ThreadFeature tile resume={hasActiveThread(pack,state.threads[id])} onPress={()=>router.push(`/threads/${id}`)}/>}
         </View>
+        {id==='tv'&&<Btn title="Личный маршрут · демо" sub="По времени и интересам" kind="dark" icon={LayoutGrid} style={{marginTop:10}} onPress={()=>router.push('/demo')}/>}
         <View style={{backgroundColor:c.surface,borderWidth:1,borderColor:c.line,borderRadius:24,marginTop:11,overflow:'hidden'}}>
           <Pressable accessibilityRole="button" onPress={()=>router.push(`/gallery/${id}`)} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,padding:15,opacity:pressed?.7:1})}><LayoutGrid color={c.text} size={25}/><View style={{flex:1,gap:2}}><T v="h3">Экспонаты</T><T v="small" color={c.muted}>Самостоятельный осмотр · каталог</T></View><ChevronRight color={c.muted}/></Pressable>
           <View style={{height:1,backgroundColor:c.line,marginHorizontal:15}}/>
@@ -208,6 +211,7 @@ export default function MuseumScreen() {
           {m.ticketsUrl&&<Row icon={ExternalLink} title="Билеты" onPress={()=>Linking.openURL(m.ticketsUrl!)}/>}
           {m.site&&<Row icon={ExternalLink} title="Сайт музея" onPress={()=>Linking.openURL(m.site!)}/>}
         </Card>}
+        <PlanButton id={id}/>
         {passport}
         {pack.exhibits.some((e) => e.draft) && (
           <T v="small" color={c.muted} style={{ marginTop: 18 }}>

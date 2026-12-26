@@ -49,6 +49,7 @@ export default function Welcome() {
       <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: insets.bottom + 24,maxWidth:720,width:'100%',alignSelf:'center' }}>
         <View style={{ gap: 10 }}>
           <Btn title="Показать музеи рядом" sub="спросим доступ к геолокации" onPress={nearby} loading={busy} />
+          <Btn title="Демо без регистрации" kind="dark" onPress={()=>router.push('/demo')} />
           <Btn title="Выбрать город" kind="dark" onPress={manual} />
           <Pressable onPress={() => {set({onboarded:true,useLocation:false});router.replace('/home');}} style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <T v="strong" color={c.muted} style={{ fontSize: 15 }}>

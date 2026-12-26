@@ -14,7 +14,7 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.addInitScript(theme=>{if(window===window.top){const key='test-museum/state/v2';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),theme,...(location.pathname==='/collection/passport'?{journal:[{mid:'tv',kind:'visit',title:'Посещение',date:'26.12.2026'}]}:{})}))}},colorScheme);
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- for(const route of ['welcome','home','museum/tv','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','collection/passport','cabinet/']){
+ for(const route of ['welcome','home','museum/tv','demo','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','collection/passport','cabinet/']){
  await p.goto('http://127.0.0.1:8787/'+route,{waitUntil:'domcontentloaded'});
  if(route==='cabinet/'){
  await p.fill('#f-login','admin');
@@ -27,6 +27,26 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.evaluate(()=>document.fonts.ready);
  const name=width+'-'+route.split('?')[0].replaceAll('/','-');
  await p.screenshot({path:'screens/'+name+'.png'});
+ if(route==='demo'){
+  const journal=()=>p.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('test-museum/state/v2')).journal??[]));
+  const before=await journal();
+  const tap=async text=>p.getByText(text,{exact:true}).first().click();
+  await tap('С детьми');
+  await tap('Начать демо');
+  await p.getByText('Обсудите вместе',{exact:true}).first().waitFor();
+  await tap('Следующая история');
+  await p.getByText('2 / 3',{exact:true}).first().waitFor();
+  await tap('Следующая история');
+  await tap('Мои итоги');
+  await tap('Показать QR-код');
+  await p.getByText(/demo[?]route=.*level=kid/).first().waitFor();
+  if(await journal()!==before)errors.push('demo changed journal');
+  await tap('Собрать другой маршрут');
+  await tap('Связи');
+  await p.getByText('Карта связей',{exact:true}).first().waitFor();
+  await p.waitForTimeout(500);
+  await p.screenshot({path:'screens/'+width+'-graph.png'});
+ }
  if(route==='threads/tv'){
   await p.getByText('Выбрать тему',{exact:true}).first().click();
   await p.getByText('Как устроена техника',{exact:true}).first().click();

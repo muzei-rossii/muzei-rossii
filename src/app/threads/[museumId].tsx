@@ -1,3 +1,6 @@
+import {extraStory} from '@/lib/discovery';
+import {RouteShare} from '@/components/route-share';
+import {NextMuseum} from '@/components/visit-plans';
 import {Reveal} from '@/components/reveal';
 import {ScrollView} from 'react-native';
 import {PackUnavailable} from '@/components/pack-unavailable';
@@ -32,6 +35,7 @@ export default function Threads() {
  useFocusEffect(React.useCallback(()=>{if(!photoStep)return;const listener=BackHandler.addEventListener('hardwareBackPress',()=>{setPhotoStep(false);return true;});return()=>listener.remove();},[photoStep]));
  const [query,setQuery]=React.useState('');
  const [feedback,setFeedback]=React.useState('');
+ const [branch,pick]=React.useState('');
  const [expanded,setExpanded]=React.useState(false);
  const [filter,setFilter]=React.useState('');
  const [showObjects,setShowObjects]=React.useState(false);
@@ -47,9 +51,10 @@ export default function Threads() {
  const current=objects.find(e=>e.id===thread?.current);
  const themes=[...new Set([...(origin?.tags??[]),...interests(pack)])].filter(t=>interests(pack).includes(t));
  const options=thread?recommendations(pack,thread,{favorites:state.favorites.filter(f=>f.museumId===museumId&&f.exhibitId).map(f=>f.exhibitId!)}):[];
- const next=options[0];
+ const next=options.find(o=>o.exhibit.id===branch)??options[0];
+ const bonus=thread?extraStory(pack,thread.visited):undefined;
  const history=(thread?.steps??thread?.visited.map(id=>({id,interest:thread.interest}))??[]).filter(s=>objects.some(e=>e.id===s.id));
- const select=(theme:string)=>{const apply=()=>{save(!fresh&&thread?changeInterest(thread,theme):startThread(theme,origin?.id));setChoosing(false);setFeedback('');setQuery('');setPhotoStep(false);};if(fresh&&thread&&!thread.finished){if(Platform.OS==='web'){if(globalThis.confirm('Заменить текущую нить новой?'))apply();}else Alert.alert('Заменить текущую нить?','Текущая нить будет заменена.',[{text:'Отмена',style:'cancel'},{text:'Начать новую',onPress:apply}]);}else apply();};
+ const select=(theme:string)=>{const apply=()=>{pick('');save(!fresh&&thread?changeInterest(thread,theme):startThread(theme,origin?.id));setChoosing(false);setFeedback('');setQuery('');setPhotoStep(false);};if(fresh&&thread&&!thread.finished){if(Platform.OS==='web'){if(globalThis.confirm('Заменить текущую нить новой?'))apply();}else Alert.alert('Заменить текущую нить?','Текущая нить будет заменена.',[{text:'Отмена',style:'cancel'},{text:'Начать новую',onPress:apply}]);}else apply();};
  const ask=()=>{const found=matchInterest(query,themes);if(found)select(found);else setFeedback('Пока не нашёл такую тему в каталоге. Выберите близкую тему ниже или попробуйте описать интерес другими словами.');};
  const restart=()=>{setFilter('');setShowObjects(false);setFresh(true);setOriginId(undefined);setUnidentified(false);setChoosing(true);setPhotoStep(false);setFeedback('');setQuery('');};
  const camera=()=>{set({lastMuseum:museumId});setPhotoStep(true);};
@@ -89,7 +94,13 @@ export default function Threads() {
     </ScrollView>
    </Reveal>}
    {!thread.finished&&<>
-   <T v="h3">Следующий предмет</T>
+   <T v="h3">{options.length>1?'Куда пойдём дальше?':'Следующий предмет'}</T>
+   {options.length>1&&<View style={{gap:7}}>{options.map(({exhibit})=>{
+    const active=next.exhibit.id===exhibit.id;
+    return <Pressable key={exhibit.id} accessibilityRole="button" accessibilityState={{selected:active}} onPress={()=>pick(exhibit.id)} style={{flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:14,minHeight:48,borderWidth:1,borderColor:active?c.gold:c.line,backgroundColor:c.surface}}>
+     <T v="caption" color={c.gold}>{exhibit.id}</T><T v="strong" style={{flex:1}}>{exhibit.title}</T>{active&&<Check size={18} color={c.gold}/>}
+    </Pressable>;
+   })}</View>}
    {next?<Reveal key={next.exhibit.id}><Card style={{gap:12}}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}>{!history.length&&(next.exhibit.photos.length>0?<Thumb museumId={museumId} photo={next.exhibit.photos[0]} size={78}/>:<Artifact small id={next.exhibit.id}/>)}<View style={{flex:1,gap:4}}><T v="caption" color={c.gold}>{next.exhibit.hall?pack.halls.find(h=>h.id===next.exhibit.hall)?.title:'Связанный предмет'}</T><T v="name">{next.exhibit.title}</T></View></View>
    <T color={c.text2}>{next.reason}</T>
 
@@ -99,7 +110,11 @@ export default function Threads() {
    {thread.skipped.length>0&&<Btn title={`Вернуть пропущенные · ${thread.skipped.length}`} kind="dark" onPress={()=>save({...thread,skipped:[],updated:Date.now()})}/>}
    <Btn title="Сменить тему"  kind="dark" onPress={()=>{setFresh(false);setChoosing(true);setFeedback('');setQuery('');}}/>
    <Btn title="Завершить нить" kind="dark" onPress={()=>{const done=()=>{save(finish(thread));addStamp(museumId,'thread','Нить · '+thread.interest,false,String(thread.updated));};if(Platform.OS==='web'){if(globalThis.confirm('Завершить нить? Пройденные предметы сохранятся в истории.'))done();}else Alert.alert('Завершить нить?','Пройденные предметы сохранятся в истории.',[{text:'Продолжить',style:'cancel'},{text:'Завершить',onPress:done}]);}}/></>}
+   {museumId==='tv'&&current&&<Btn title="Посмотреть связи" sub="Карта историй в демо" kind="dark" onPress={()=>router.push('/demo?view=graph&object='+current.id)}/>}
+   {bonus&&<Reveal><Card style={{gap:8}}><T v="caption" color={c.gold}>ИСТОРИЯ ЗА ТРИ ПРЕДМЕТА</T><T v="h3">{bonus.item.title}</T><T>{bonus.item.text[state.level]??bonus.item.text.short}</T></Card></Reveal>}
+   {thread.finished&&museumId==='tv'&&history.length>0&&<RouteShare ids={history.map(s=>s.id)} level={state.level}/>}
    {thread.finished&&<Btn title="Начать новую нить" kind="thread" onPress={restart}/>}
+   {thread.finished&&history.length>0&&<NextMuseum id={museumId}/>}
    {history.length>0&&<><Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(!expanded)} style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingVertical:12}}><T v="strong">Пройденная нить · {history.length}</T><ChevronDown color={c.muted}/></Pressable>
    {expanded&&history.map((step,i)=><Pressable key={step.id} accessibilityRole="button" onPress={()=>router.push(`/exhibit/${museumId}/${step.id}?thread=1`)} style={{minHeight:54,flexDirection:'row',gap:12}}><View style={{alignItems:'center',width:16}}><View style={{borderRadius:8,width:16,height:16,borderWidth:2,borderColor:'#FFD052',backgroundColor:i===history.length-1?'#FFD052':c.bg}}/>{i<history.length-1&&<View style={{width:2,backgroundColor:'#FFD052',flex:1}}/>}</View><View style={{flex:1,paddingBottom:14}}><T v="strong">{objects.find(e=>e.id===step.id)?.title}</T><T v="small" color={c.muted}>{step.interest}</T></View><ArrowRight size={18} color={c.muted}/></Pressable>)}</>}
   </>:null}

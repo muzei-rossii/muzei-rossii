@@ -1,3 +1,6 @@
+import {RouteShare} from '@/components/route-share';
+import {NextMuseum} from '@/components/visit-plans';
+import {View} from 'react-native';
 import React from 'react';
 import {router,useLocalSearchParams} from 'expo-router';
 import {CheckCircle} from 'lucide-react-native';
@@ -15,5 +18,7 @@ export default function TourComplete(){
   <T color={c.muted}>Отметки об изученных экспонатах сохранены на этом устройстве.</T></Card>
   <Btn title="Вернуться к музею" onPress={museum} style={{marginTop:16}}/>
   <Btn title="Посмотреть достижения" kind="dark" onPress={()=>router.replace('/collection/achievements')} style={{marginTop:8}}/>
+  {tour&&museumId==='tv'&&<View style={{marginTop:12}}><RouteShare ids={tour.stops} level={state.level}/></View>}
+  <NextMuseum id={museumId}/>
  </Screen>;
 }

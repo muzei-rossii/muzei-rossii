@@ -29,6 +29,7 @@ export type State = {
   shareStatistics:boolean;
   lastMuseum?: string; // для камеры: в каком музее вводить номер
   progress: Record<string, Progress>; // museumId -> где остановился
+  plans: string[];
   favorites: Favorite[];
   seen: string[]; // "museumId/exhibitId"
   journal:JournalEntry[];
@@ -51,6 +52,7 @@ const DEFAULT: State = {
   wifiOnly: true,
   shareStatistics:false,
   progress: {},
+  plans: [],
   favorites: [],
   seen: [],
   journal:[], stamps: [], seenDates:{}, notes:{},

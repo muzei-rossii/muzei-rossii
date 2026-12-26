@@ -69,6 +69,9 @@ export default function Home(){
   <View style={{height:13}}/>
   {last&&lastMuseum&&<View style={{marginBottom:12}}><ResumeTour mid={last[0]} progress={last[1]} name={lastMuseum.name}/></View>}
   {list[0]&&card(list[0],true)}
+  {list[0]?.id==='tv'&&<Pressable accessibilityRole="button" onPress={()=>router.push('/demo')} style={{flexDirection:'row',gap:12,alignItems:'center',paddingHorizontal:14,paddingVertical:13,marginTop:10,backgroundColor:c.surface2,borderRadius:16}}>
+   <Play size={19} color={c.accent}/><View style={{flex:1}}><T v="strong">Попробовать демо</T><T v="small" color={c.muted}>Личный маршрут · от 15 минут</T></View><ChevronRight size={18} color={c.muted}/>
+  </Pressable>}
   <Pressable accessibilityRole="button" onPress={()=>router.push('/exhibitions')} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:18,borderBottomWidth:1,borderColor:c.line,marginTop:4}}><View style={{width:56,height:66,overflow:"hidden",borderRadius:7,backgroundColor:"#470E24",justifyContent:"center",alignItems:"center"}}>{[0,1,2,3,4,5].map(i=><View key={i} style={{position:"absolute",width:32+i*8,height:48+i*8,borderRadius:90,borderColor:"#FF93AC",borderWidth:1.2,top:4+i*2,left:6+i*2,transform:[{rotate:"32deg"}]}}/> )}</View><View style={{flex:1}}><T v="strong">Выставки</T><T v="small" color={c.muted}>Афиша музеев города</T></View><ChevronRight size={19} color={c.muted}/></Pressable>
 
   {(list.length!==1||!state.useLocation||geo.status==='denied'||geo.status==='error')&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16,marginBottom:10,gap:8}}>

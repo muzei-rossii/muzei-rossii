@@ -1,3 +1,4 @@
+import {demoCode} from '@/lib/discovery';
 import {ThreadPhoto} from '@/components/thread-photo';
 import {Edition,Artifact} from '@/components/edition';
 import { TopScroll } from '@/components/top-scroll';
@@ -51,6 +52,8 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
   const buzz = () => Platform.OS !== 'web' && Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
 
   const openCode = (raw: string) => {
+    const story=demoCode(raw.trim(),SITE_URL);
+    if(story&&!scoped){setError('');setCode('');router.push(story as any);return;}
     const visit=raw.trim().startsWith(SITE_URL+'/visit/')?raw.trim().slice(SITE_URL.length).match(/^\/visit\/([a-z0-9_-]+)\/([a-f0-9]{32})$/i):null;
     if(visit&&!scoped){setError('');setCode('');router.push('/visit/'+visit[1]+'/'+visit[2] as any);return;}
     const p = parseCode(raw, SITE_URL);
