@@ -55,3 +55,14 @@ site/
 .env
 .env.*
 !.env.example
+
+.netlify/
+
+# Generated from the package lock by postinstall
+src/components/map-assets.generated.ts
+
+.netlify/
+
+# Local museum backend data
+cabinet/*.sqlite*
+cabinet/media/

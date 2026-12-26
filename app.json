@@ -1,20 +1,21 @@
 {
   "expo": {
-    "name": "Музеи России",
-    "slug": "muzei-rossii",
-    "version": "0.2.0",
-    "orientation": "portrait",
+    "name": "Test Museum",
+    "slug": "muzei-rossii-lab",
+    "version": "0.6.5",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "muzei",
+    "scheme": "muzei-lab",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#000000",
+    "backgroundColor": "#0C0D10",
     "ios": {
-      "bundleIdentifier": "ru.muzeirossii.app",
-      "supportsTablet": true
+      "bundleIdentifier": "ru.muzeirossii.app.lab",
+      "supportsTablet": true,
+      "buildNumber": "11"
     },
     "android": {
-      "package": "ru.muzeirossii.app",
-      "versionCode": 2,
+      "package": "ru.muzeirossii.app.lab",
+      "versionCode": 1011,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -33,10 +34,10 @@
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "Музеи России",
-      "shortName": "Музеи России",
-      "themeColor": "#000000",
-      "backgroundColor": "#000000"
+      "name": "Test Museum",
+      "shortName": "Test Museum",
+      "themeColor": "#0C0D10",
+      "backgroundColor": "#0C0D10"
     },
     "plugins": [
       "expo-router",
@@ -57,8 +58,16 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Камера нужна, чтобы считывать QR-коды у экспонатов и на входе в музей.",
+          "cameraPermission": "Камера нужна для QR-кодов и фотографии экспоната. Фото обрабатывается локально.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Выберите фотографию экспоната для Нити истории.",
+          "cameraPermission": "Сделайте фотографию экспоната для Нити истории.",
+          "microphonePermission": false
         }
       ]
     ],

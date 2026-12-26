@@ -1,9 +1,12 @@
+import {Edition,Artifact} from '@/components/edition';
+import { TopScroll } from '@/components/top-scroll';
 import { router } from 'expo-router';
 import { Headphones, Landmark, LucideIcon, ScanQrCode, WifiOff } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BrandMark } from '@/components/brand';
 import { Btn, T } from '@/components/ui';
 import { locate } from '@/lib/geo';
 import { useColors, useStore } from '@/lib/store';
@@ -31,29 +34,25 @@ export default function Welcome() {
   // Без фото музея: экран не ждёт картинок и одинаково выглядит для любого города
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 24 }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
-        <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Landmark size={34} color="#FFFFFF" strokeWidth={1.75} />
-        </View>
-        <T v="title" style={{ marginTop: 24, fontSize: 32, lineHeight: 38 }}>
-          Музеи России
-        </T>
+      <TopScroll style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, maxWidth:720, width:'100%', alignSelf:'center', justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
+        <Edition title="Музеи России" kind="thread" detail="Ваш маршрут начинается здесь"/>
+
         <T v="body" color={c.text2} style={{ marginTop: 12, fontSize: 17, lineHeight: 26 }}>
           Экскурсии по музеям в телефоне. Бесплатно и без регистрации.
         </T>
         <View style={{ marginTop: 28, gap: 18 }}>
-          <Feature icon={Headphones} title="Рассказ к каждому экспонату" sub="Коротко, подробно или для детей" />
-          <Feature icon={ScanQrCode} title="Номер или QR с таблички" sub="Наберите номер, и рассказ начнётся" />
+          <Feature icon={Headphones} title="Аудиогид по экспозиции" sub="Коротко, подробно или для детей" />
+          <Feature icon={ScanQrCode} title="Номер или QR с таблички" sub="Откройте карточку и включите рассказ" />
           <Feature icon={WifiOff} title="Работает без интернета" sub="Музей можно скачать заранее" />
         </View>
-      </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: insets.bottom + 24 }}>
+      </TopScroll>
+      <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: insets.bottom + 24,maxWidth:720,width:'100%',alignSelf:'center' }}>
         <View style={{ gap: 10 }}>
           <Btn title="Показать музеи рядом" sub="спросим доступ к геолокации" onPress={nearby} loading={busy} />
           <Btn title="Выбрать город самому" kind="dark" onPress={manual} />
-          <Pressable onPress={() => router.push('/profile')} style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => {set({onboarded:true,useLocation:false});router.replace('/home');}} style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <T v="strong" color={c.muted} style={{ fontSize: 15 }}>
-              Войти в аккаунт
+              Продолжить без геолокации
             </T>
           </Pressable>
         </View>

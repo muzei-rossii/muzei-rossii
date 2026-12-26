@@ -26,6 +26,11 @@ export function exhibitById(pack: Pack, id: string) {
 }
 
 export function tourById(pack: Pack, id?: string) {
+  if(id?.startsWith('time-')){
+    const [,minutes,level,speed]=id.split('-');
+    if(['15','30','60'].includes(minutes)&&['long','kid','short'].includes(level)&&[.75,1,1.25,1.5,2].includes(+speed))
+      return timed(pack,+minutes,level as Level,+speed);
+  }
   return id ? pack.tours.find((t) => t.id === id) : undefined;
 }
 
@@ -53,3 +58,25 @@ export function today() {
 
 // Для поиска: без регистра и без разницы между е и ё
 export const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').trim();
+
+// Keep the museum's order. Pick landmarks first, then fill gaps within the budget.
+export function timed(pack:Pack,minutes:number,level:Level,speed:number):Tour|undefined {
+ const base=pack.tours.find(t=>t.kind==='overview')||pack.tours[0];
+ if(!base)return;
+ const items=base.stops.map(id=>exhibitById(pack,id)).filter((e):e is Exhibit=>!!e);
+ const selected=new Set<number>();
+ let used=0;
+ const order=items.map((_,i)=>i);
+ while(order.length){
+  const distance=(i:number)=>Math.min(...Array.from(selected,j=>Math.abs(i-j)));
+  if(selected.size)order.sort((a,b)=>distance(b)-distance(a));
+  const i=order.shift()!,e=items[i];
+  const cost=4+exhibitText(e,level).split(/\s+/).length/(120*speed);
+  const next=Array.from(selected).concat(i).sort((a,b)=>a-b);
+  const walk=next.reduce((n,k,j)=>n+(j?0.5+Math.abs(k-next[j-1])*.35+(items[k].hall!==items[next[j-1]].hall?1:0):0),0);
+  if(used+cost+walk<=minutes){selected.add(i);used+=cost}
+ }
+ const stops=items.filter((_,i)=>selected.has(i)).map(e=>e.id);
+ if(!stops.length)return;
+ return {id:'time-'+minutes+'-'+level+'-'+speed,title:'До '+minutes+' минут',kind:'theme',minutes,stops,subtitle:exhibitsWord(stops.length)+' · '+new Set(items.filter(e=>stops.includes(e.id)).map(e=>e.hall)).size+' '+plural(new Set(items.filter(e=>stops.includes(e.id)).map(e=>e.hall)).size,'зал','зала','залов')};
+}

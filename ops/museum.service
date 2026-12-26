@@ -1,0 +1,20 @@
+[Unit]
+Description=Museum staging
+After=network.target
+[Service]
+User=museum
+Group=museum
+WorkingDirectory=/opt/museum/source
+EnvironmentFile=/etc/museum.env
+Environment=HOST=127.0.0.1 PORT=8787 HTTPS_PROXY_MODE=1 MUSEUM_DB=/var/lib/museum/museum.sqlite MUSEUM_MEDIA=/var/lib/museum/media
+ExecStart=/usr/bin/node cabinet/server.cjs
+StateDirectory=museum
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

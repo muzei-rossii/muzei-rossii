@@ -1,29 +1,30 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
-import { Bookmark, House, LucideIcon, ScanQrCode, User } from 'lucide-react-native';
+import { Bookmark, House, LucideIcon, ScanQrCode, UserRound } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MiniPlayer } from '@/components/mini-player';
 import { T } from '@/components/ui';
-import { useColors } from '@/lib/store';
+import { useColors, useStore } from '@/lib/store';
 import { radius } from '@/theme';
 
 const ICONS: Record<string, { icon: LucideIcon; title: string }> = {
   home: { icon: House, title: 'Главная' },
-  camera: { icon: ScanQrCode, title: 'Камера' },
-  mine: { icon: Bookmark, title: 'Мои' },
-  profile: { icon: User, title: 'Профиль' },
+  camera: { icon: ScanQrCode, title: 'Поиск' },
+  mine: { icon: Bookmark, title: 'Мои музеи' },
+  profile: { icon: UserRound, title: 'Профиль' },
 };
 
 // Своё нижнее меню: мини-плеер сверху, под ним 4 пункта
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const c = useColors();
+  const {state:preferences}=useStore();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ backgroundColor: c.bg }}>
+    <View style={{ backgroundColor: c.bg, paddingBottom: Math.max(insets.bottom, 8) + (Platform.OS === 'web' ? 6 : 0) }}>
       <MiniPlayer />
-      <View style={{ flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: c.line, paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
+      <View style={{ flexDirection: 'row', alignSelf: 'center', width: '94%', maxWidth: 620, backgroundColor: c.surface, borderRadius: 24, borderWidth: 1, borderColor: c.line, paddingVertical: 5, paddingHorizontal: 7 }}>
         {state.routes.map((route, i) => {
           const meta = ICONS[route.name];
           if (!meta) return null;
@@ -34,15 +35,15 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={meta.title}
+              accessibilityLabel={route.name==='camera'?'Найти экспонат':meta.title}
               onPress={() => {
                 if (!on) navigateToTab(route.key);
               }}
-              style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-              <View style={{ width: 56, height: 30, borderRadius: radius.pill, backgroundColor: on ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon size={22} color={on ? c.onAccent : c.muted} strokeWidth={1.75} />
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 54, gap: 3 }}>
+              <View style={{ width: 44, height: 30, borderRadius: 13, backgroundColor: on ? c.inverse : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon size={20} color={on ? c.onInverse : c.muted} strokeWidth={1.75} />
               </View>
-              <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: 12 }}>
+              <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: preferences.largeText ? 13 : 12 }}>
                 {meta.title}
               </T>
             </Pressable>

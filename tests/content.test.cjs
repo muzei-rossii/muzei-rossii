@@ -46,3 +46,13 @@ test('QR открывает музей или экспонат без предв
 test('QR не принимает посторонние ссылки и случайные цифры', () => {
   for (const x of ['https://example.com/e/tv/105', 'random105', '123456', '/e/tv/../105', '']) assert.equal(parseCode(x), null);
 });
+test('Граф отклоняет неизвестные связи и связи с самим собой',()=>{
+ for(const to of ['999','101','constructor']){const x=copy(pack);x.exhibits[0].links[0].to=to;assert.equal(isPack(x,'tv'),false);}
+});
+test('Безопасность QR: никакой произвольной схемы, управляющих символов, зарезервированных идентификаторов и слишком длинных кодов',()=>{
+ for(const x of ['javascript:alert(1)','https://muzei-rossii.github.io@evil.test/e/tv/105','/e/constructor/105','/e/tv/__proto__','/e/tv/%2e%2e','muzei://e/tv/105?foo=x','/e/tv/105\u0000','x'.repeat(513)])assert.equal(parseCode(x),null);
+ assert.deepEqual(parseCode('muzei-lab://e/tv/105'),{museumId:'tv',exhibitId:'105'});
+});
+test('Музейный пакет принимает только защищенные внешние медиа и ссылки',()=>{
+ for(const target of ['http://example.test/a.jpg','javascript:alert(1)','https://example.test/has space']){const x=copy(pack);x.exhibits[0].photos=[{src:target}];assert.equal(isPack(x,'tv'),false);}
+});

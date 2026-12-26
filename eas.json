@@ -1,14 +1,14 @@
 {
-  "cli": { "appVersionSource": "local" },
+  "cli": {
+    "appVersionSource": "local"
+  },
   "build": {
-    "pilot": {
+    "lab": {
       "distribution": "internal",
-      "channel": "pilot",
-      "android": { "buildType": "apk" }
-    },
-    "production": {
-      "channel": "production",
-      "android": { "buildType": "app-bundle" }
+      "channel": "lab",
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }

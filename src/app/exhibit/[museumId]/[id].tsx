@@ -1,12 +1,16 @@
+import {recommendations,visit} from '@/lib/thread';
+import {Edition,Artifact} from '@/components/edition';
+import { TopScroll } from '@/components/top-scroll';
+import { ThreadFeature } from '@/components/thread-feature';
 import { PackUnavailable } from '@/components/pack-unavailable';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, ChevronLeft, Heart, Info, List as ListIcon, Pause, Play, Share2 } from 'lucide-react-native';
+import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { ChevronDown, ChevronLeft, ChevronRight, Check, Heart, Image as ImageIcon, Info, List as ListIcon, Pause, Play, Share2, RotateCcw, RotateCw } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
+import { Alert, Platform, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmptyState, goBack, IconBtn, T } from '@/components/ui';
+import { Btn, EmptyState, goBack, IconBtn, FavoriteButton, T } from '@/components/ui';
 import { Photo } from '@/data/types';
 import { photoUri, prefetchPhotos, SITE_URL, usePack } from '@/lib/content';
 import { exhibitById, exhibitMeta, exhibitText, tourById } from '@/lib/museum';
@@ -15,30 +19,33 @@ import { useColors, useStore } from '@/lib/store';
 import { fonts, radius } from '@/theme';
 
 const RATES = [0.75, 1, 1.25, 1.5, 2];
+const clock=(s:number)=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 
 export default function ExhibitScreen() {
   const c = useColors();
+  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { museumId, id, tour: tourId, i: iParam, autoplay } = useLocalSearchParams<{ museumId: string; id: string; tour?: string; i?: string; autoplay?: string }>();
+  const { museumId, id, tour: tourId, i: iParam, autoplay, thread } = useLocalSearchParams<{ museumId: string; id: string; tour?: string; i?: string; autoplay?: string; thread?:string }>();
   const { pack, loading, reload } = usePack(museumId);
-  const { state, saveProgress, markSeen, toggleFavorite, addStamp } = useStore();
+  const { state, saveProgress, markSeen, toggleFavorite, addStamp, set } = useStore();
   const player = usePlayer();
   const [full, setFull] = useState(false);
-  const [auto, setAuto] = useState(false);
+  useEffect(()=>setFull(false),[id]);
+  const auto=state.autoAdvance;
+  const setAuto=(value:boolean)=>set({autoAdvance:value});
 
   const e = pack ? exhibitById(pack, id) : undefined;
-  const tour = pack ? tourById(pack, tourId) : undefined;
-  const index = tour ? Math.max(0, Number(iParam ?? tour.stops.indexOf(id))) : -1;
+  const tour = React.useMemo(()=>pack ? tourById(pack, tourId) : undefined,[pack,tourId]);
+  const index = tour ? Math.max(0, tour.stops.indexOf(id)) : -1;
   const nextId = tour ? tour.stops[index + 1] : undefined;
   const next = pack && nextId ? exhibitById(pack, nextId) : undefined;
   const key = `${museumId}/${id}`;
   const text = e ? exhibitText(e, state.level) : '';
-  const isCurrent = player.track?.key === key;
+  const isCurrent = player.track?.key === key && player.track.text===e?.title+". "+text;
 
   // Отмечаем, где человек, и заранее грузим фото следующих остановок
   useEffect(() => {
     if (!pack || !e) return;
-    markSeen(key);
     if (tour) {
       saveProgress(museumId, { tourId: tour.id, index, title: tour.title });
       prefetchPhotos(
@@ -58,32 +65,30 @@ export default function ExhibitScreen() {
       title: e.title,
       subtitle: tour ? `${pack.museum.name} · ${index + 1} из ${tour.stops.length}` : pack.museum.name,
       text: `${e.title}. ${text}`,
-      route: `/exhibit/${museumId}/${id}${tour ? `?tour=${tour.id}&i=${index}` : ''}`,
+      route: `/exhibit/${museumId}/${id}${tour ? `?tour=${tour.id}&i=${index}` : thread==='1'?'?thread=1':''}`,
     });
 
   const goNext = (withAudio = false) => {
     if (!tour) return;
-    if (next) router.replace(`/exhibit/${museumId}/${next.id}?tour=${tour.id}&i=${index + 1}${withAudio ? '&autoplay=1' : ''}`);
-    else {
-      addStamp(museumId);
-      saveProgress(museumId, null);
-      player.close();
-      router.replace(`/museum/${museumId}?here=1`);
+    if (next) {player.close();router.replace(`/exhibit/${museumId}/${next.id}?tour=${tour.id}&i=${index + 1}${withAudio ? '&autoplay=1' : ''}`);}
+    else if(!withAudio){
+      const done=()=>{addStamp(museumId,'tour',tour.title,false,tour.id);saveProgress(museumId,null);player.close();router.replace(`/tour-complete/${museumId}/${tour.id}`);};
+      if(Platform.OS==='web'){if(globalThis.confirm('Завершить экскурсию? Изученные экспонаты сохранятся в истории.'))done();}
+      else Alert.alert('Завершить экскурсию?','Изученные экспонаты сохранятся в истории.',[{text:'Продолжить',style:'cancel'},{text:'Завершить',onPress:done}]);
     }
   };
 
+  const previous=()=>{if(tour&&index>0){player.close();router.replace(`/exhibit/${museumId}/${tour.stops[index-1]}?tour=${tour.id}&i=${index-1}`);}};
   // Автозапуск: при «Дальше сам» следующий рассказ начинается после окончания текущего
   useEffect(() => {
     if (autoplay === '1' && e && !isCurrent) play();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoplay, e?.id]);
 
-  useEffect(() => {
-    player.onEnd.current = auto && tour && isCurrent ? () => goNext(true) : null;
-    return () => {
-      player.onEnd.current = null;
-    };
-  });
+  useFocusEffect(React.useCallback(()=>{
+    player.onEnd.current=auto&&tour&&next&&isCurrent?()=>goNext(true):null;
+    return ()=>{player.onEnd.current=null;};
+  },[auto,tour,next,isCurrent,index,museumId]));
 
   if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
   if (!e)
@@ -95,30 +100,52 @@ export default function ExhibitScreen() {
     );
 
   const fav = state.favorites.some((f) => f.key === key);
+  const inThread=thread==='1';
+  const studied=state.seen.includes(key);
+  const leave=()=>{if(tour){player.close();router.dismissTo(`/museum/${museumId}`);}else if(router.canGoBack())goBack();else router.replace(inThread?`/threads/${museumId}`:`/museum/${museumId}`);};
+  const favorite=()=>toggleFavorite({key,title:e.title,museumId,exhibitId:e.id});
+  const share=()=>Share.share({ message: `${e.title}: ${SITE_URL}/e/${museumId}/${e.id}` }).catch(()=>{});
+  const advanceThread=()=>{markSeen(key);const active=state.threads[museumId];if(active){const option=recommendations(pack,active,{favorites:state.favorites.filter(f=>f.museumId===museumId&&f.exhibitId).map(f=>f.exhibitId!)})[0];if(option?.exhibit.id===id)set({threads:{...state.threads,[museumId]:visit(active,option)}});}player.close();router.dismissTo(`/threads/${museumId}`);};
+  const playing=isCurrent&&player.playing;
+  const canSeek=isCurrent&&player.canSeek;
   const long = text.length > 320;
   const shown = full || !long ? text : `${text.slice(0, 300).replace(/\s+\S*$/, '')}…`;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 200 }} showsVerticalScrollIndicator={false}>
-        <Photos museumId={museumId} photos={e.photos} />
+      <View style={{paddingTop:insets.top+4,backgroundColor:c.surface,borderBottomWidth:1,borderColor:c.line}}>
+        <View style={{width:'100%',maxWidth:760,alignSelf:'center',paddingHorizontal:10,paddingBottom:8,flexDirection:'row',alignItems:'center',gap:6}}>
+          <IconBtn icon={ChevronLeft} label="Назад" onPress={leave}/>
+          <View style={{flex:1,minWidth:0,gap:3}}>
+            <T v="caption" color={c.muted} numberOfLines={1}>{tour?tour.title:inThread?'Нити истории':pack.museum.name}</T>
+            <T v="strong" numberOfLines={1}>{tour?`Остановка ${index+1} из ${tour.stops.length}`:inThread?'Связанный предмет':'Экспонат'}</T>
+            {tour&&<View style={{height:3,borderRadius:2,backgroundColor:c.line}}><View style={{height:3,borderRadius:2,backgroundColor:c.accent,width:`${(index+1)/tour.stops.length*100}%`}}/></View>}
+          </View>
+          {tour?<IconBtn icon={ListIcon} label="Список остановок" onPress={()=>router.replace(`/stops/${museumId}/${tour.id}?i=${index}`)}/>:<FavoriteButton selected={fav} onPress={favorite}/>}
+        </View>
+      </View>
+      <TopScroll key={key} contentContainerStyle={{paddingBottom:30,width:'100%',maxWidth:700,alignSelf:'center'}} showsVerticalScrollIndicator={false}>
+        {e.photos.length?<Photos museumId={museumId} photos={e.photos} />:<Artifact id={id}/>}
         <View style={{ paddingHorizontal: 20, paddingTop: 18 }}>
           <T v="caption" color={c.muted} style={{ fontSize: 14 }}>
             {exhibitMeta(pack, e)}
           </T>
-          <T v="name" style={{ marginTop: 6 }}>
-            {e.title}
+          <View style={{flexDirection:'row',alignItems:'center',gap:4,marginTop:6}}>
+            <T v="name" style={{flex:1,fontSize:25,lineHeight:32}}>{e.title}</T>
+            {tour&&<FavoriteButton selected={fav} onPress={favorite}/>}
+            <IconBtn icon={Share2} label="Поделиться" onPress={share}/>
+          </View>
+          <View style={{marginTop:18,borderTopWidth:1,borderColor:c.line,paddingVertical:18}}><T v="reading">
+            {isCurrent ? (text.match(/[^.!?…]+[.!?…]*\s*/g)||[]).map((s,i,a)=><T key={i} v="reading" color={i===player.sentenceIndex-((player.track!.text.match(/[^.!?…]+[.!?…]*\s*/g)?.length??a.length)-a.length)?c.accent:c.text}>{s}</T>) : shown}
           </T>
-          <T v="reading" style={{ marginTop: 12 }}>
-            {shown}
-          </T>
-          {long && (
+          {long && !isCurrent && (
             <Pressable onPress={() => setFull(!full)} hitSlop={8}>
               <T v="strong" style={{ marginTop: 10, textDecorationLine: 'underline', fontSize: 15 }}>
                 {full ? 'Свернуть' : 'Читать полностью'}
               </T>
             </Pressable>
           )}
+          </View>
           {state.level === 'kid' && e.question ? (
             <View style={{ marginTop: 16, padding: 14, borderRadius: radius.l, backgroundColor: c.surface }}>
               <T v="caption" color={c.muted}>
@@ -143,92 +170,45 @@ export default function ExhibitScreen() {
               ))}
             </View>
           )}
-          {e.draft && (
-            <T v="small" color={c.muted} style={{ marginTop: 18 }}>
-              Черновой текст, ждёт сверки с музеем.
-            </T>
-          )}
-          <Pressable onPress={() => Share.share({ message: `${e.title}: ${SITE_URL}/e/${museumId}/${e.id}` }).catch(() => {})} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 }}>
-            <Share2 size={18} color={c.text2} />
-            <T v="strong" color={c.text2} style={{ fontSize: 15 }}>
-              Поделиться
-            </T>
-          </Pressable>
+          {!inThread&&<View style={{marginTop:12}}><Btn title={studied?'Экспонат изучен':'Отметить изученным'} icon={Check} disabled={studied} kind="dark" onPress={()=>markSeen(key)}/></View>}
+          {!tour&&!inThread&&e.visitKind==='object'&&(e.tags?.length??0)>0&&<ThreadFeature exhibit onPress={()=>router.push(`/threads/${museumId}?from=${id}`)}/>}
+          {e.draft&&<T v="small" color={c.muted} style={{marginTop:14}}>Черновой текст, ждёт сверки с музеем.</T>}
         </View>
-      </ScrollView>
+      </TopScroll>
 
-      {/* Верх: свернуть, прогресс экскурсии, остановки */}
-      <View style={{ position: 'absolute', top: insets.top + 6, left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <IconBtn icon={tour ? ChevronDown : ChevronLeft} label={tour ? 'Свернуть, рассказ продолжится' : 'Назад'} overlay onPress={goBack} />
-        {tour ? (
-          <View style={{ flex: 1, height: 48, borderRadius: 24, backgroundColor: c.overlay, justifyContent: 'center', paddingHorizontal: 16 }}>
-            <T v="caption" color="#FFFFFF">
-              {tour.title} · {index + 1} из {tour.stops.length}
-            </T>
-            <View style={{ marginTop: 5, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' }}>
-              <View style={{ width: `${((index + 1) / tour.stops.length) * 100}%`, height: 3, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
-            </View>
+      {/* Панель не перекрывает текст и не меняет расположение при включении звука. */}
+      <View style={{backgroundColor:c.surface,borderTopWidth:1,borderColor:c.line,paddingBottom:insets.bottom+8}}>
+        <View style={{width:'100%',maxWidth:700,alignSelf:'center',paddingHorizontal:14,paddingTop:9,gap:5}}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+            <T v="caption" color={c.muted} style={{flex:1}}>{isCurrent&&player.timing?clock(player.timing.current)+' / '+clock(player.timing.total):isCurrent?(playing?'Идёт рассказ':player.progress>=1?'Рассказ завершён':'Пауза'):'Аудиорассказ'}</T>
+            {tour&&<Pressable accessibilityRole="switch" accessibilityLabel="Автопереход" aria-checked={auto} accessibilityState={{checked:auto}} onPress={()=>setAuto(!auto)} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:44,paddingLeft:4}}>
+              <T v="caption" color={c.text}>Автопереход</T>
+              <View style={{width:38,height:23,borderRadius:13,backgroundColor:auto?c.accent:c.line,padding:3,justifyContent:'center',alignItems:auto?'flex-end':'flex-start'}}><View style={{width:17,height:17,borderRadius:9,backgroundColor:auto?c.onAccent:c.muted}}/></View>
+            </Pressable>}
           </View>
-        ) : (
-          <View style={{ flex: 1 }} />
-        )}
-        {tour ? (
-          <IconBtn icon={ListIcon} label="Список остановок" overlay onPress={() => router.push(`/stops/${museumId}/${tour.id}?i=${index}`)} />
-        ) : (
-          <IconBtn icon={Heart} label={fav ? 'Убрать из избранного' : 'В избранное'} overlay color={fav ? c.accent : undefined} onPress={() => toggleFavorite({ key, title: e.title, museumId, exhibitId: e.id })} />
-        )}
-      </View>
-
-      {/* Низ: плеер */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 16, paddingBottom: insets.bottom + 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={isCurrent && player.playing ? 'Пауза' : 'Слушать рассказ'}
-            onPress={() => (isCurrent ? player.toggle() : play())}
-            style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.inverse, alignItems: 'center', justifyContent: 'center' }}>
-            {isCurrent && player.playing ? <Pause size={22} color={c.onInverse} fill={c.onInverse} /> : <Play size={22} color={c.onInverse} fill={c.onInverse} />}
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <View style={{ height: 4, borderRadius: 2, backgroundColor: c.line }}>
-              <View style={{ width: `${isCurrent ? player.progress * 100 : 0}%`, height: 4, borderRadius: 2, backgroundColor: c.text }} />
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-              <T v="caption" color={c.muted} style={{ fontFamily: fonts.medium }}>
-                {isCurrent ? (player.playing ? 'Идёт рассказ' : 'Пауза') : 'Голос телефона'}
-              </T>
-              <Pressable
-                hitSlop={10}
-                accessibilityLabel="Скорость речи"
-                onPress={() => player.setRate(RATES[(RATES.indexOf(player.rate) + 1) % RATES.length])}>
-                <T v="caption" style={{ fontFamily: fonts.bold }}>
-                  {String(player.rate).replace('.', ',')}×
-                </T>
-              </Pressable>
-            </View>
+          <View accessibilityRole="progressbar" accessibilityLabel="Прогресс аудиорассказа" accessibilityValue={{min:0,max:100,now:Math.round((isCurrent?player.progress:0)*100)}} style={{height:4,borderRadius:2,backgroundColor:c.line}}>
+            <View style={{height:4,borderRadius:2,backgroundColor:c.accent,width:`${(isCurrent?player.progress:0)*100}%`}}/>
           </View>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,minHeight:54}}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Скорость речи" onPress={()=>player.setRate(RATES[(RATES.indexOf(player.rate)+1)%RATES.length])} style={{width:48,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:12,backgroundColor:c.surface2}}>
+              <T v="strong">{String(player.rate).replace('.',',')}×</T>
+            </Pressable>
+            <View style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:width<360?5:12}}>
+              {[-10,0,10].map(delta=>delta===0?<Pressable key={delta} accessibilityRole="button" accessibilityLabel={playing?'Пауза':'Слушать рассказ'} onPress={()=>isCurrent?player.toggle():play()} style={{width:54,height:54,borderRadius:27,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>
+                {playing?<Pause size={23} color={c.onAccent} fill={c.onAccent}/>:<Play size={23} color={c.onAccent} fill={c.onAccent}/>}
+              </Pressable>:<Pressable key={delta} accessibilityRole="button" accessibilityLabel={delta<0?'Назад на 10 секунд':'Вперёд на 10 секунд'} accessibilityState={{disabled:!canSeek}} disabled={!canSeek} onPress={()=>player.seek(delta)} style={{width:48,minHeight:48,alignItems:'center',justifyContent:'center',opacity:canSeek?1:.4}}>
+                {delta<0?<RotateCcw color={c.text} size={19}/>:<RotateCw color={c.text} size={19}/>}<T v="caption" color={c.muted}>10 с</T>
+              </Pressable>)}
+            </View>
+            <View style={{width:48}}/>
+          </View>
+          {tour&&next&&<T v="caption" numberOfLines={1} color={c.text2}>Затем · {next.title}</T>}
+          {tour&&<View style={{flexDirection:'row',gap:8,paddingTop:4}}>
+            <Btn title="Назад" kind="dark" disabled={index===0} onPress={previous} style={{flex:1,minHeight:48,paddingHorizontal:5}}/>
+            <Btn title={next?'Дальше':'Завершить'} onPress={()=>goNext(!!next&&auto&&playing)} style={{flex:1,minHeight:48,paddingHorizontal:6}}/>
+          </View>}
+          {inThread&&<Btn title={state.threads[museumId]?.visited.includes(id)?'К маршруту':'Продолжить нить'} kind="thread" onPress={advanceThread} style={{minHeight:48}}/>}
         </View>
-        {tour && (
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityState={{ checked: auto }}
-              onPress={() => setAuto(!auto)}
-              style={{ flex: 1, height: 50, borderRadius: radius.m, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-              <T v="strong" style={{ fontSize: 14 }}>
-                Дальше сам: {auto ? 'вкл' : 'выкл'}
-              </T>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => goNext(auto)}
-              style={{ flex: 1.4, height: 50, borderRadius: radius.m, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }}>
-              <T v="h3" color={c.onAccent} style={{ fontSize: 15 }} numberOfLines={1}>
-                {next ? `Дальше: ${next.title}` : 'Завершить экскурсию'}
-              </T>
-            </Pressable>
-          </View>
-        )}
       </View>
     </View>
   );
@@ -239,13 +219,13 @@ function Photos({ museumId, photos }: { museumId: string; photos: Photo[] }) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const w = Math.min(width, 700);
-  const H = 380;
+  const H = photos.length ? Math.min(380,w) : 110;
   const [page, setPage] = useState(0);
   if (!photos.length)
     return (
-      <View style={{ height: H, backgroundColor: c.photo, alignItems: 'center', justifyContent: 'center' }}>
-        <T v="caption" color={c.photoText} style={{ letterSpacing: 1, marginTop: 40 }}>
-          ФОТО ПОЯВИТСЯ ПОСЛЕ ОЦИФРОВКИ
+      <View style={{ height: H, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'flex-end',paddingBottom:12 }}>
+        <T v="caption" color={c.muted} style={{ marginTop: 12 }}>
+          Фото пока не предоставлено музеем
         </T>
       </View>
     );

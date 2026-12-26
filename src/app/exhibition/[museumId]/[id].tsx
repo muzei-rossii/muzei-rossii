@@ -1,60 +1,37 @@
-import { PackUnavailable } from '@/components/pack-unavailable';
+import {Edition,Artifact} from '@/components/edition';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, Info } from 'lucide-react-native';
+import { Info } from 'lucide-react-native';
 import React from 'react';
-import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { Btn, EmptyState, goBack, IconBtn, List, Row, T, Thumb } from '@/components/ui';
-import { usePack } from '@/lib/content';
+import { View } from 'react-native';
+import { Btn, EmptyState, Header, List, Row, Screen, T, Thumb } from '@/components/ui';
+import { useCatalog, usePack } from '@/lib/content';
 import { tourById } from '@/lib/museum';
-import { useColors } from '@/lib/store';
+import { useColors, useStore } from '@/lib/store';
+import { exhibitionStatus, exhibitionDates, exhibitionLabels } from '@/lib/exhibitions';
 
-export default function ExhibitionScreen() {
-  const c = useColors();
-  const insets = useSafeAreaInsets();
-  const { museumId, id } = useLocalSearchParams<{ museumId: string; id: string }>();
-  const { pack, loading, reload } = usePack(museumId);
-  if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
-  const x = pack.exhibitions.find((e) => e.id === id);
-  const tour = x ? tourById(pack, x.tourId) : undefined;
-
-  return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
-        <Thumb museumId={museumId} photo={x?.cover} w="100%" h={300} r={0} label="АФИША ВЫСТАВКИ" />
-        <View style={{ padding: 20 }}>
-          {!x ? (
-            <EmptyState icon={Info} title="Выставка закончилась" text="Музей убрал её из приложения." />
-          ) : (
-            <>
-              <T v="caption" color={c.muted} style={{ fontSize: 14 }}>
-                Временная выставка{x.to ? ` · до ${x.to}` : ''}
-              </T>
-              <T v="name" style={{ marginTop: 6 }}>
-                {x.title}
-              </T>
-              {x.about ? (
-                <T v="reading" color={c.text2} style={{ marginTop: 12, fontSize: 17 }}>
-                  {x.about}
-                </T>
-              ) : null}
-            </>
-          )}
-          <List style={{ marginTop: 16 }}>
-            <Row title={pack.museum.name} sub={pack.museum.address} thumb={<Thumb museumId={museumId} photo={pack.museum.cover} />} onPress={() => router.push(`/museum/${museumId}`)} last={!x?.inTicket} />
-            {x?.inTicket ? <Row title="Входит в билет музея" right={null} last /> : null}
-          </List>
-        </View>
-      </ScrollView>
-      <View style={{ position: 'absolute', top: insets.top + 6, left: 12 }}>
-        <IconBtn icon={ChevronLeft} label="Назад" overlay onPress={goBack} />
-      </View>
-      {tour && (
-        <View style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 24 }}>
-          <Btn title="Аудиогид по выставке" sub={`${tour.minutes} мин · бесплатно`} onPress={() => router.push(`/exhibit/${museumId}/${tour.stops[0]}?tour=${tour.id}&i=0`)} />
-        </View>
-      )}
-    </View>
-  );
+export default function ExhibitionScreen(){
+ const {state,addStamp}=useStore();
+ const c=useColors(),{museumId,id}=useLocalSearchParams<{museumId:string;id:string}>();
+ const {catalog}=useCatalog(),entry=catalog?.museums.find(m=>m.id===museumId);
+ const {pack,loading}=usePack(entry?.connected===false?undefined:museumId);
+ const m=pack?.museum??entry;
+ const x=pack?.exhibitions.find(e=>e.id===id)??entry?.exhibitions?.find(e=>e.id===id);
+ const tour=x&&pack?tourById(pack,x.tourId):undefined;
+ return <Screen header={<Header title="Выставка"/>}>
+  {!x?<EmptyState icon={Info} title={loading?'Загрузка':'Нет данных'} text={loading?'Загружаем сведения о выставке.':'Музей пока не предоставил сведения об этой выставке.'}/>:<>
+   {!x.cover&&<Edition title="Выставка" kind="show"/>}{x.cover&&<Thumb museumId={museumId} photo={x.cover} w="100%" h={220} label="АФИША"/>}
+   <T v="caption" color={c.muted} style={{marginTop:12}}>{exhibitionLabels[exhibitionStatus(x)]}</T>
+   <T v="title" style={{marginTop:6}}>{x.title}</T>
+   {x.kind!=='permanent'&&<T style={{marginTop:8}}>{exhibitionDates(x)}</T>}
+   {x.about&&<T v="reading" color={c.text2} style={{marginTop:14}}>{x.about}</T>}
+   <List style={{marginTop:16}}>
+    {m&&<Row title={m.name} sub={m.address} onPress={()=>router.push(`/museum/${museumId}`)}/>}
+    {x.location&&<Row title="Расположение" sub={x.location} right={null}/>}
+    {x.price&&<Row title="Стоимость" sub={x.price} right={null}/>}
+    {x.inTicket&&<Row title="Входит в билет музея" right={null} last/>}
+   </List>
+   <View style={{marginTop:16}}><Btn title={state.journal.some(j=>j.kind==='exhibition'&&j.mid===museumId&&j.id===id)?'Отмечено в паспорте':'Отметить выставку'} kind="dark" onPress={()=>{addStamp(museumId,'exhibition',x.title,false,id);router.push('/mine')}}/></View>
+   {tour&&<View style={{marginTop:16}}><Btn title="Аудиогид по выставке" sub={tour.minutes+' мин'} onPress={()=>router.push(`/exhibit/${museumId}/${tour.stops[0]}?tour=${tour.id}&i=0`)}/></View>}
+  </>}
+ </Screen>;
 }

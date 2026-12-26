@@ -1,11 +1,17 @@
+import { TopScroll } from '@/components/top-scroll';
 import * as Network from 'expo-network';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   ChevronLeft,
+  Compass,
   Download,
   ExternalLink,
   Frame,
   Heart,
+  Headphones,
+  ChevronRight,
+  MapPin,
+  MoreHorizontal,
   Info,
   LayoutGrid,
   Navigation,
@@ -16,34 +22,42 @@ import {
   WifiOff,
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, ScrollView, Share, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MiniPlayerDock } from '@/components/mini-player';
-import { Btn, Card, EmptyState, goBack, IconBtn, List, Loading, Row, Segmented, T, Thumb } from '@/components/ui';
+import {PackUnavailable} from '@/components/pack-unavailable';
+import { ThreadFeature } from '@/components/thread-feature';
+import { MuseumCover } from '@/components/museum-cover';
+import { MiniPlayer } from '@/components/mini-player';
+import { Btn, Card, EmptyState, goBack, IconBtn, FavoriteButton, List, Loading, Row, T, Thumb } from '@/components/ui';
 import { downloadPack, forgetPack, formatBytes, removePack, SITE_URL, useCatalog, usePack } from '@/lib/content';
 import { formatDistance, openRoute, useGeo, withDistance } from '@/lib/geo';
 import { audioguides, today, tourById } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
 import { radius } from '@/theme';
+import { hasActiveThread, isThreadObject } from '@/lib/thread';
 
 export default function MuseumScreen() {
   const c = useColors();
+  const {width}=useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { id, here } = useLocalSearchParams<{ id: string; here?: string }>();
-  const { state, set, setDownload, toggleFavorite } = useStore();
+  const { id, here, offline: showOffline } = useLocalSearchParams<{ id: string; here?: string; offline?:string }>();
+  const { state, addStamp, set, setDownload, toggleFavorite } = useStore();
+  const marked=state.journal.some(j=>j.kind==='visit'&&j.mid===id&&j.date===new Date().toLocaleDateString('ru-RU'));
+  const passport=<Card style={{marginVertical:12}}><Row icon={Frame} last title={marked?'Сегодня в паспорте · открыть':'Отметить посещение'} sub="Личная отметка · без подтверждения музеем" onPress={()=>{if(!marked)addStamp(id,'visit','Посещение');router.push('/collection/passport')}}/></Card>;
   const { catalog, reload: reloadCatalog } = useCatalog();
   const { geo } = useGeo(state.useLocation);
   const entry = catalog ? withDistance(catalog.museums, geo).find((m) => m.id === id) : undefined;
   const { pack, source, loading, reload } = usePack(entry?.connected === false ? undefined : id);
-  const [inside, setInside] = useState(here === '1');
+  const [more,setMore] = useState(false);
+  const [offlineOpen,setOfflineOpen]=useState(showOffline==='1');
   const [dl, setDl] = useState<string | null>(null);
 
   useEffect(() => {
     if (entry?.connected) set({ lastMuseum: id });
   }, [entry?.connected, id, set]);
 
-  if (!catalog || (entry?.connected !== false && loading && !pack)) return <Loading />;
+  if (!catalog || (entry?.connected !== false && loading && !pack)) return <PackUnavailable loading reload={reload}/>;
 
   const name = pack?.museum.name ?? entry?.name ?? 'Музей';
   const fav = state.favorites.some((f) => f.key === id);
@@ -51,45 +65,44 @@ export default function MuseumScreen() {
   const offline = source === 'offline';
   const updateAvailable = offline && !!pack && (entry?.packVersion ?? 0) > pack.version;
 
+  const heroHeight=width>=700?335:Math.min(295,width*.64);
   const hero = (
-    <View style={{ height: inside ? 190 : 230, backgroundColor: c.photo }}>
-      <Thumb museumId={id} photo={pack?.museum.cover} w="100%" h={inside ? 190 : 230} r={0} label="ФОТО МУЗЕЯ" />
-      <View style={{ position: 'absolute', top: insets.top + 6, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <View style={{ height: heroHeight, backgroundColor: c.photo }}>
+      <MuseumCover id={id} photo={pack?.museum.cover} height={heroHeight} large />
+
+    </View>
+  );
+
+  const actions=(
+      <View style={{ position: 'absolute', top: insets.top + 6, width:'100%',maxWidth:900,paddingHorizontal:12,alignSelf:'center',zIndex:5, flexDirection: 'row', justifyContent: 'space-between' }} pointerEvents="box-none">
         <IconBtn icon={ChevronLeft} label="Назад" overlay onPress={goBack} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <IconBtn icon={Share2} label="Поделиться" overlay onPress={() => Share.share({ message: `${name}: ${SITE_URL}/m/${id}` }).catch(() => {})} />
-          <IconBtn
-            icon={Heart}
-            label={fav ? 'Убрать из избранного' : 'В избранное'}
-            overlay
-            color={fav ? c.accent : undefined}
-            onPress={() => toggleFavorite({ key: id, title: name, museumId: id })}
+          <FavoriteButton selected={fav} overlay onPress={() => toggleFavorite({ key: id, title: name, museumId: id })}
           />
         </View>
       </View>
-    </View>
   );
 
   /* ----- Музей без гида ----- */
   if (entry && !entry.connected) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
-        {hero}
-        <View style={{ padding: 20 }}>
-          <T v="name" style={{ fontSize: 26 }}>
+        <ScrollViewWithHero hero={hero}>
+          <T v="name" style={{ fontSize: 25,lineHeight:31 }}>
             {entry.name}
           </T>
-          <T v="body" color={c.text2} style={{ marginTop: 6 }}>
-            {[entry.address, entry.dist != null ? formatDistance(entry.dist) : null].filter(Boolean).join(' · ')}
-          </T>
+          <MuseumAddress address={entry.address} detail={entry.dist!=null?formatDistance(entry.dist):undefined} onRoute={()=>openRoute(entry.lat,entry.lon)}/>
           {entry.about ? (
             <T v="body" color={c.text2} style={{ marginTop: 12 }}>
               {entry.about}
             </T>
           ) : null}
           <EmptyState icon={Info} title="У музея пока нет гида" text="Покажем адрес и маршрут. Гиды подключаем по очереди." />
-          <Btn title="Как добраться" kind="dark" icon={Navigation} onPress={() => openRoute(entry.lat, entry.lon)} />
-        </View>
+          <Card style={{marginBottom:12}}><Row icon={Frame} title="Выставки" onPress={()=>router.push(`/exhibitions?museumId=${id}`)} last/></Card>
+          {passport}
+        </ScrollViewWithHero>
+        {actions}
       </View>
     );
   }
@@ -98,11 +111,11 @@ export default function MuseumScreen() {
   if (!pack) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
-        {hero}
-        <View style={{ padding: 20 }}>
+        <ScrollViewWithHero hero={hero}>
           <T v="name">{name}</T>
           <EmptyState icon={WifiOff} title="Нет интернета" text="Этот музей ещё не открывали на телефоне. Он загрузится, когда появится связь." action="Попробовать снова" onAction={reload} />
-        </View>
+        </ScrollViewWithHero>
+        {actions}
       </View>
     );
   }
@@ -114,13 +127,10 @@ export default function MuseumScreen() {
   const exhibitions = pack.exhibitions;
 
   const startDownload = async () => {
-    if (Platform.OS === 'web') {
-      Alert.alert('Скачать музей', 'В браузере музей скачать нельзя. Это работает в приложении для Android.');
-      return;
-    }
+
     try {
-      const net = await Network.getNetworkStateAsync();
-      if (state.wifiOnly && net.type === Network.NetworkStateType.CELLULAR) {
+      const net = Platform.OS === 'web' ? null : await Network.getNetworkStateAsync();
+      if (state.wifiOnly && net?.type === Network.NetworkStateType.CELLULAR) {
         const go = await new Promise<boolean>((res) =>
           Alert.alert('Вы не в Wi-Fi', `Музей займёт ${formatBytes(entry?.packBytes) || 'немного места'}. Скачать через мобильный интернет?`, [
             { text: 'Отмена', style: 'cancel', onPress: () => res(false) },
@@ -135,7 +145,8 @@ export default function MuseumScreen() {
       forgetPack(id);
       reload();
     } catch (e: any) {
-      Alert.alert('Не получилось скачать', e?.message ?? 'Проверьте интернет и попробуйте ещё раз.');
+      if (Platform.OS === 'web') globalThis.alert(e?.message ?? 'Проверьте интернет и попробуйте ещё раз.');
+      else Alert.alert('Не получилось скачать', e?.message ?? 'Проверьте интернет и попробуйте ещё раз.');
     } finally {
       setDl(null);
     }
@@ -143,6 +154,9 @@ export default function MuseumScreen() {
 
   const remove = () => {
     if (dl) return;
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm('Удалить скачанные тексты музея?')) {removePack(id);setDownload(id,null);forgetPack(id);reload();} return;
+    }
     Alert.alert('Удалить скачанный музей?', 'Он останется в приложении, но без интернета не откроется.', [
       { text: 'Отмена', style: 'cancel' },
       {
@@ -158,142 +172,72 @@ export default function MuseumScreen() {
     ]);
   };
 
-  const statusLine = inside
-    ? 'Вы в музее'
-    : [m.district, entry?.dist != null ? formatDistance(entry.dist) : null, m.hours].filter(Boolean).join(' · ');
+  const statusLine = [m.district, entry?.dist != null ? formatDistance(entry.dist) : null, m.hours].filter(Boolean).join(' · ');
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollViewWithHero hero={hero}>
-        <Segmented<'home' | 'inside'>
-          items={[
-            { id: 'home', title: 'Смотрю из дома' },
-            { id: 'inside', title: 'Я в музее' },
-          ]}
-          value={inside ? 'inside' : 'home'}
-          onChange={(k) => setInside(k === 'inside')}
-        />
-        <T v="name" style={{ fontSize: 26, marginTop: 16 }}>
-          {m.name}
-        </T>
-        <T v="body" color={c.text2} style={{ marginTop: 6 }}>
-          {statusLine}
-          {offline ? ' · скачан, работает без интернета' : ''}
-        </T>
+        <T v="name" style={{ fontSize: 28, lineHeight:34,letterSpacing:-.5, marginTop: 3 }}>{m.name}</T>
+        <MuseumAddress address={m.address} detail={statusLine} onRoute={()=>openRoute(m.lat,m.lon)}/>
+        {progress && progTour && progTour.stops[progress.index] && <Card style={{marginTop:8,flexDirection:'row',gap:10,alignItems:'center'}} onPress={()=>router.push(`/exhibit/${id}/${progTour.stops[progress.index]}?tour=${progTour.id}&i=${progress.index}`)}><View style={{flex:1}}><T v="caption" color={c.muted}>Продолжить экскурсию</T><T v="strong">{progTour.title} · {progress.index+1} из {progTour.stops.length}</T></View><ChevronRight color={c.text}/></Card>}
+        <View style={{flexDirection:width<360||state.largeText?'column':'row',alignItems:'stretch',gap:10,marginTop:12}}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Экскурсии" onPress={()=>router.push(`/tours/${id}`)} style={({pressed})=>({flex:1,minHeight:148,padding:18,borderRadius:24,backgroundColor:c.accent,justifyContent:'space-between',gap:14,opacity:pressed?.8:1})}>
+             <Headphones size={27} color="#FFFFFF" strokeWidth={1.8}/><View style={{gap:4}}><T v="name" color="#FFFFFF" style={{fontSize:21,lineHeight:26}}>Экскурсии</T><T v="small" color="#FFFFFF">{audioguides(pack.tours.length)}</T></View>
+          </Pressable>
+          {pack.exhibits.some(isThreadObject)&&<ThreadFeature tile resume={hasActiveThread(pack,state.threads[id])} onPress={()=>router.push(`/threads/${id}`)}/>}
+        </View>
+        <View style={{backgroundColor:c.surface,borderWidth:1,borderColor:c.line,borderRadius:24,marginTop:11,overflow:'hidden'}}>
+          <Pressable accessibilityRole="button" onPress={()=>router.push(`/gallery/${id}`)} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,padding:15,opacity:pressed?.7:1})}><LayoutGrid color={c.text} size={25}/><View style={{flex:1,gap:2}}><T v="h3">Экспонаты</T><T v="small" color={c.muted}>Самостоятельный осмотр · каталог</T></View><ChevronRight color={c.muted}/></Pressable>
+          <View style={{height:1,backgroundColor:c.line,marginHorizontal:15}}/>
+          <Pressable accessibilityRole="button" onPress={()=>{set({lastMuseum:id});router.push(`/find/${id}`);}} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,padding:15,opacity:pressed?.7:1})}><ScanQrCode color={c.text} size={25}/><View style={{flex:1,gap:2}}><T v="h3">Узнать об экспонате</T><T v="small" color={c.muted}>Фото, QR-код или номер</T></View><ChevronRight color={c.muted}/></Pressable>
+        </View>
+        <Pressable accessibilityRole="button" onPress={()=>router.push(`/exhibitions?museumId=${id}`)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:15,borderRadius:18,backgroundColor:c.surface,borderWidth:1,borderColor:c.line,marginTop:11}}><Frame color={c.text} size={24}/><View style={{flex:1,gap:2}}><T v="h3">Выставки</T><T v="small" color={c.muted}>Постоянные, текущие и предстоящие</T></View><ChevronRight color={c.muted}/></Pressable>
+        <View style={{flexDirection:'row',gap:6,marginTop:12}}>
+          <QuickAction icon={Download} title={offline?'Скачано':'Скачать для офлайна'} onPress={()=>setOfflineOpen(!offlineOpen)}/>
+          {guide&&<QuickAction icon={Users} title="Живой гид" onPress={()=>router.push(`/guide/${id}`)}/>}
+          <QuickAction icon={Info} title="О музее" onPress={()=>setMore(!more)}/>
+        </View>
+        {offlineOpen&&<Card style={{marginTop:8,gap:10}}><T v="h3">{offline?'Музей скачан':'Данные музея'}</T><T color={c.muted}>{offline?('Версия '+pack.version):('Тексты доступны без интернета · '+(formatBytes(entry?.packBytes)||'меньше 1 МБ'))}</T>{offline?<><Btn title={updateAvailable?'Обновить':'Проверить обновления'} kind="dark" loading={!!dl} onPress={updateAvailable?startDownload:reloadCatalog}/><Btn title="Удалить скачанные данные" kind="dark" onPress={remove}/></>:<Btn title={dl||'Скачать'} loading={!!dl} onPress={startDownload}/>}</Card>}
+        {more&&<Card style={{marginTop:8,gap:10}}>{m.about&&<T color={c.text2}>{m.about}</T>}
 
-        {offline && (
-          <List style={{ marginTop: 12 }}>
-            <Row icon={Download} title={dl ? `Обновляем… ${dl}` : updateAvailable ? 'Доступно обновление музея' : 'Проверить обновления'} sub={updateAvailable ? 'Загрузить новую версию, сохранив текущую' : `Версия ${pack.version}`} onPress={dl ? undefined : updateAvailable ? startDownload : reloadCatalog} right={null} last />
-          </List>
-        )}
-        {inside ? (
-          <>
-            {progress && progTour && (
-              <Card
-                style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center' }}
-                onPress={() => router.push(`/exhibit/${id}/${progTour.stops[progress.index]}?tour=${progTour.id}&i=${progress.index}`)}>
-                <View style={{ flex: 1 }}>
-                  <T v="caption" color={c.muted}>
-                    Вы остановились
-                  </T>
-                  <T v="h3" style={{ marginTop: 2 }}>
-                    {progTour.title} · {progress.index + 1} из {progTour.stops.length}
-                  </T>
-                </View>
-                <T v="h3" style={{ fontSize: 15 }}>
-                  Продолжить
-                </T>
-              </Card>
-            )}
-            <Btn
-              title={progress ? 'Начать другую экскурсию' : 'Начать экскурсию'}
-              sub={progress ? undefined : `${audioguides(pack.tours.length)} · бесплатно`}
-              style={{ marginTop: 10 }}
-              onPress={() => router.push(`/tours/${id}`)}
-            />
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <Tile icon={ScanQrCode} title="Номер или QR" onPress={() => router.push('/camera')} />
-              <Tile icon={LayoutGrid} title="Экспонаты" onPress={() => router.push(`/gallery/${id}`)} />
-            </View>
-            {(exhibitions.length > 0 || guide) && (
-            <List style={{ marginTop: 12 }}>
-              {exhibitions.map((x, n) => (
-                <Row
-                  key={x.id}
-                  icon={Frame}
-                  title={x.title}
-                  sub={x.to ? `до ${x.to}` : undefined}
-                  onPress={() => router.push(`/exhibition/${id}/${x.id}`)}
-                  last={!guide && n === exhibitions.length - 1}
-                />
-              ))}
-              {guide && <Row icon={Users} title="Живой гид" sub="Экскурсии с сотрудником" onPress={() => router.push(`/guide/${id}`)} last />}
-            </List>
-            )}
-          </>
-        ) : (
-          <>
-            <Btn title="Экскурсии" sub={`${audioguides(pack.tours.length)} · бесплатно`} style={{ marginTop: 16 }} onPress={() => router.push(`/tours/${id}`)} />
-            <List style={{ marginTop: 14 }}>
-              {offline ? (
-                <Row icon={Trash2} title="Скачан для офлайна" sub={downloaded ? `${formatBytes(downloaded.bytes)} · ${downloaded.date} · удалить` : 'Удалить'} onPress={dl ? undefined : remove} right={null} />
-              ) : (
-                <Row
-                  icon={Download}
-                  title={dl ? `Скачиваем… ${dl}` : 'Скачать для офлайна'}
-                  sub={`${formatBytes(entry?.packBytes) || 'меньше 1 МБ'} · работает без интернета`}
-                  onPress={dl ? undefined : startDownload}
-                  right={null}
-                />
-              )}
-              <Row icon={LayoutGrid} title="Экспонаты" sub="Смотреть и читать без экскурсии" onPress={() => router.push(`/gallery/${id}`)} />
-              {exhibitions.length > 0 && (
-                <Row icon={Frame} title="Выставки" sub={exhibitions.length === 1 ? exhibitions[0].title : `${exhibitions.length} сейчас`} onPress={() => router.push(exhibitions.length === 1 ? `/exhibition/${id}/${exhibitions[0].id}` : '/exhibitions')} />
-              )}
-              {guide && <Row icon={Users} title="Живой гид" sub="Как записаться" onPress={() => router.push(`/guide/${id}`)} />}
-              <Row icon={Navigation} title="Как добраться" sub={m.address} onPress={() => openRoute(m.lat, m.lon)} right={null} />
-              {m.ticketsUrl && <Row icon={ExternalLink} title="Билеты" sub="На сайте музея" onPress={() => Linking.openURL(m.ticketsUrl!)} right={null} />}
-              {m.site && !m.ticketsUrl && <Row icon={ExternalLink} title="Сайт музея" sub={m.site.replace(/^https?:\/\//, '')} onPress={() => Linking.openURL(m.site!)} right={null} />}
-            </List>
-            {m.about ? (
-              <T v="body" color={c.text2} style={{ marginTop: 18 }}>
-                {m.about}
-              </T>
-            ) : null}
-          </>
-        )}
+          {m.ticketsUrl&&<Row icon={ExternalLink} title="Билеты" onPress={()=>Linking.openURL(m.ticketsUrl!)}/>}
+          {m.site&&<Row icon={ExternalLink} title="Сайт музея" onPress={()=>Linking.openURL(m.site!)}/>}
+        </Card>}
+        {passport}
         {pack.exhibits.some((e) => e.draft) && (
           <T v="small" color={c.muted} style={{ marginTop: 18 }}>
             Тексты пилотного музея черновые и ждут сверки с музеем.
           </T>
         )}
       </ScrollViewWithHero>
-      <MiniPlayerDock />
+      <MiniPlayer />
+      {actions}
     </View>
   );
 }
 
-function Tile({ icon: Icon, title, onPress }: { icon: typeof Info; title: string; onPress: () => void }) {
-  const c = useColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({ flex: 1, height: 70, borderRadius: radius.l, backgroundColor: c.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: pressed ? 0.7 : 1 })}>
-      <Icon size={22} color={c.text} strokeWidth={1.75} />
-      <T v="strong" style={{ fontSize: 15 }}>
-        {title}
-      </T>
-    </Pressable>
-  );
+// Address is informational, with a single, clearly labelled route action.
+function MuseumAddress({address,detail,onRoute}:{address?:string;detail?:string;onRoute:()=>void}){
+ const c=useColors();
+ const {state}=useStore();
+ const {width}=useWindowDimensions();
+ return <View style={{flexDirection:width<360&&state.largeText?'column':'row',alignItems:'center',gap:10,paddingVertical:12}}>
+  <View style={{flex:1,flexDirection:'row',alignItems:'flex-start',gap:8,alignSelf:'stretch',paddingVertical:4}}><MapPin size={19} color={c.muted}/><View style={{flex:1,gap:4}}><T v="small">{address||'Адрес уточняется'}</T>{detail&&<T v="caption" color={c.muted}>{detail}</T>}</View></View>
+  <Pressable accessibilityRole="button" accessibilityLabel="Как добраться" onPress={onRoute} style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:48,paddingHorizontal:12,borderRadius:13,backgroundColor:c.surface2,opacity:pressed?.7:1})}><Navigation size={19} color={c.text}/><T v="caption">Маршрут</T></Pressable>
+ </View>;
+}
+
+function QuickAction({icon:Icon,title,onPress}:{icon:typeof Info;title:string;onPress:()=>void}){
+ const c=useColors();
+ return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({pressed})=>({flex:1,minHeight:64,alignItems:'center',justifyContent:'center',gap:5,padding:6,opacity:pressed?.65:1})}><Icon color={c.text} size={23} strokeWidth={1.65}/><T v="caption" style={{textAlign:'center'}} color={c.text2}>{title}</T></Pressable>;
 }
 
 function ScrollViewWithHero({ hero, children }: { hero: React.ReactNode; children: React.ReactNode }) {
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+    <TopScroll contentContainerStyle={{ paddingBottom: 32, width:'100%', maxWidth:900, alignSelf:'center' }} showsVerticalScrollIndicator={false}>
       {hero}
       <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>{children}</View>
-    </ScrollView>
+    </TopScroll>
   );
 }
 

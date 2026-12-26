@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pause, Play, X } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, View } from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import { usePlayer } from '@/lib/player';
 import { useColors } from '@/lib/store';
@@ -51,9 +52,10 @@ export function MiniPlayer({ floating = true }: { floating?: boolean }) {
 // Для экранов без нижнего меню: плеер прижат к низу экрана
 export function MiniPlayerDock() {
   const { track } = usePlayer();
+  const insets=useSafeAreaInsets();
   if (!track) return null;
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 16 }} pointerEvents="box-none">
+    <View style={{paddingBottom:insets.bottom,maxWidth:900,width:'100%',alignSelf:'center'}}>
       <MiniPlayer />
     </View>
   );

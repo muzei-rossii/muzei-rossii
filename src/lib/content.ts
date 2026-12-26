@@ -17,8 +17,9 @@ import { Catalog, Pack, Photo } from '@/data/types';
 
 import { isCatalog, isPack } from '@/data/validate';
 
-export const CONTENT_URL = String(Constants.expoConfig?.extra?.contentUrl ?? 'https://muzei-rossii.github.io/muzei-rossii/content').replace(/\/$/, '');
-export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl ?? 'https://muzei-rossii.github.io/muzei-rossii').replace(/\/$/, '');
+const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : '';
+export const CONTENT_URL = String(Constants.expoConfig?.extra?.contentUrl || (webOrigin ? webOrigin + '/content' : '')).replace(/\/$/, '');
+export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl || webOrigin || 'https://test-museum-rossii.netlify.app').replace(/\/$/, '');
 
 const BUNDLED_CATALOG: Catalog = require('../../content/catalog.json');
 const BUNDLED_PACKS: Record<string, Pack> = {
@@ -32,12 +33,15 @@ export type Source = 'offline' | 'network' | 'cache' | 'bundled';
 /* ---------- Сеть ---------- */
 
 async function fetchJson<T>(url: string, timeoutMs = 6000): Promise<T> {
+  if(!CONTENT_URL) throw new Error('Автономные музейные данные');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${url}?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl.signal });
+    const res = await fetch(`${url}?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl.signal, redirect:'error', credentials: 'same-origin' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as T;
+    const raw=await res.text();
+    if(raw.length>2_000_000)throw new Error('Слишком большой музейный файл');
+    return JSON.parse(raw) as T;
   } finally {
     clearTimeout(timer);
   }
@@ -54,7 +58,7 @@ function cacheDir() {
 async function cacheRead<T>(name: string): Promise<T | null> {
   try {
     if (isWeb) {
-      const raw = globalThis.localStorage?.getItem(`content/${name}`);
+      const raw = globalThis.localStorage?.getItem(`test-museum/content/${name}`);
       return raw ? (JSON.parse(raw) as T) : null;
     }
     const f = new File(cacheDir(), name);
@@ -68,7 +72,7 @@ function cacheWrite(name: string, data: unknown) {
   try {
     const raw = JSON.stringify(data);
     if (isWeb) {
-      globalThis.localStorage?.setItem(`content/${name}`, raw);
+      globalThis.localStorage?.setItem(`test-museum/content/${name}`, raw);
       return;
     }
     const f = new File(cacheDir(), name);
@@ -86,11 +90,12 @@ export async function loadCatalog(): Promise<{ data: Catalog; source: Source }> 
   try {
     const data = await fetchJson<Catalog>(`${CONTENT_URL}/catalog.json`);
     if (!isCatalog(data)) throw new Error('Некорректный каталог');
+    if (data.museums.some(m=>BUNDLED_CATALOG.museums.some(b=>b.id===m.id&&(b.packVersion??0)>(m.packVersion??0)))) return {data:BUNDLED_CATALOG,source:'bundled'};
     cacheWrite('catalog.json', data);
     return { data, source: 'network' };
   } catch {
     const cached = await cacheRead<Catalog>('catalog.json');
-    if (isCatalog(cached)) return { data: cached, source: 'cache' };
+    if (isCatalog(cached)&&!cached.museums.some(m=>BUNDLED_CATALOG.museums.some(b=>b.id===m.id&&(b.packVersion??0)>(m.packVersion??0)))) return { data: cached, source: 'cache' };
     return { data: BUNDLED_CATALOG, source: 'bundled' };
   }
 }
@@ -114,12 +119,12 @@ function packDirs(id: string): Directory[] {
 }
 
 export function isDownloaded(id: string) {
-  if (isWeb) return false;
+  if (isWeb) {try{return !!globalThis.localStorage?.getItem(`test-museum/download/${id}`);}catch{return false;}}
   return packDirs(id).some((d) => new File(d, 'pack.json').exists);
 }
 
 async function readDownloaded(id: string): Promise<Pack | null> {
-  if (isWeb) return null;
+  if (isWeb) {try {const data=JSON.parse(globalThis.localStorage?.getItem(`test-museum/download/${id}`)??'null'); return isPack(data,id)?data:null;}catch{return null;}}
   for (const dir of packDirs(id)) {
     try {
       const file = new File(dir, 'pack.json');
@@ -134,15 +139,17 @@ async function readDownloaded(id: string): Promise<Pack | null> {
 export async function loadPack(id: string): Promise<{ data: Pack; source: Source } | null> {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id) || ['constructor', 'prototype', '__proto__'].includes(id)) return null;
   const downloaded = await readDownloaded(id);
-  if (downloaded) return { data: downloaded, source: 'offline' };
+  const bundled=Object.prototype.hasOwnProperty.call(BUNDLED_PACKS,id)?BUNDLED_PACKS[id]:undefined;
+  if (downloaded && (!bundled||downloaded.version>=bundled.version)) return { data: downloaded, source: 'offline' };
   try {
     const data = await fetchJson<Pack>(`${CONTENT_URL}/museums/${id}/pack.json`);
     if (!isPack(data, id)) throw new Error('Некорректные данные музея');
+    if(bundled&&data.version<bundled.version)return {data:bundled,source:'bundled'};
     cacheWrite(`pack-${id}.json`, data);
     return { data, source: 'network' };
   } catch {
     const cached = await cacheRead<Pack>(`pack-${id}.json`);
-    if (isPack(cached, id)) return { data: cached, source: 'cache' };
+    if (isPack(cached, id) && (!bundled||cached.version>=bundled.version)) return { data: cached, source: 'cache' };
     if (Object.prototype.hasOwnProperty.call(BUNDLED_PACKS, id)) return { data: BUNDLED_PACKS[id], source: 'bundled' };
     return null;
   }
@@ -151,8 +158,8 @@ export async function loadPack(id: string): Promise<{ data: Pack; source: Source
 // Адрес фото: из интернета или из скачанной папки
 export function photoUri(museumId: string, p?: Photo) {
   if (!p) return undefined;
-  if (/^(https?|file|content):/.test(p.src)) return p.src;
-  return `${CONTENT_URL}/museums/${museumId}/${p.src}`;
+  if (/^(https|file|content):/.test(p.src)) return p.src;
+  return CONTENT_URL?`${CONTENT_URL}/museums/${museumId}/${p.src}`:undefined;
 }
 
 // Подгрузить фото заранее, например следующие остановки экскурсии
@@ -166,14 +173,21 @@ export function prefetchPhotos(museumId: string, photos: (Photo | undefined)[]) 
 const downloading = new Set<string>();
 
 export async function downloadPack(id: string, onProgress?: (done: number, total: number) => void, minVersion?: number) {
-  if (isWeb) throw new Error('В браузере музей скачать нельзя, это работает в приложении для Android.');
+
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(id)||['constructor','prototype','__proto__'].includes(id)) throw new Error('Неизвестный музей');
   if (downloading.has(id)) throw new Error('Музей уже скачивается');
   downloading.add(id);
   let dir: Directory | undefined;
   try {
-    const pack = await fetchJson<Pack>(`${CONTENT_URL}/museums/${id}/pack.json`, 15000);
+    const pack = await fetchJson<Pack>(`${CONTENT_URL}/museums/${id}/pack.json`, 15000).catch(()=>Object.prototype.hasOwnProperty.call(BUNDLED_PACKS,id)?JSON.parse(JSON.stringify(BUNDLED_PACKS[id])) as Pack:undefined);
     if (!isPack(pack, id)) throw new Error('Некорректные данные музея');
     if (minVersion && pack.version < minVersion) throw new Error('Новая версия ещё не опубликована. Попробуйте позже.');
+    if(isWeb){
+      const raw=JSON.stringify(pack);
+      // Web downloads preserve texts, not remote audio/photos.
+      globalThis.localStorage.setItem(`test-museum/download/${id}`,raw);
+      onProgress?.(1,1);return {version:pack.version,bytes:new TextEncoder().encode(raw).length};
+    }
     const root = museumDir(id);
     root.create({ intermediates: true, idempotent: true });
     dir = new Directory(root, `download-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
@@ -188,7 +202,7 @@ export async function downloadPack(id: string, onProgress?: (done: number, total
       e.photos.forEach(addPhoto);
       Object.entries(e.audio ?? {}).forEach(([lvl, src]) => {
         if (src) jobs.push({
-          get: () => (/^https?:/.test(src) ? src : `${CONTENT_URL}/museums/${id}/${src}`),
+          get: () => (/^https:/.test(src) ? src : `${CONTENT_URL}/museums/${id}/${src}`),
           put: (u) => ((e.audio as Record<string, string>)[lvl] = u),
         });
       });
@@ -199,7 +213,7 @@ export async function downloadPack(id: string, onProgress?: (done: number, total
     for (let i = 0; i < jobs.length; i++) {
       onProgress?.(i, jobs.length + 1);
       const url = jobs[i].get();
-      if (!url) throw new Error('Нет адреса медиафайла');
+      if (!url || !url.startsWith('https://')) throw new Error('Нет адреса медиафайла');
       const ext = url.split(/[?#]/)[0].match(/\.([a-z0-9]{1,8})$/i)?.[1] ?? 'bin';
       const file = await File.downloadFileAsync(url, new File(media, `${i}.${ext}`));
       if (!file.exists || !file.size) throw new Error('Не удалось скачать медиафайл');
@@ -235,7 +249,7 @@ export async function downloadPack(id: string, onProgress?: (done: number, total
 }
 
 export function removePack(id: string) {
-  if (isWeb) return;
+  if (isWeb) {globalThis.localStorage?.removeItem(`test-museum/download/${id}`);return;}
   if (downloading.has(id)) throw new Error('Дождитесь окончания загрузки');
   const dir = museumDir(id);
   if (dir.exists) dir.delete();
@@ -305,6 +319,14 @@ export function usePack(id?: string) {
   }, [id, attempt]);
   const res = snapshot.id === id ? snapshot.res : undefined;
   return { pack: res?.data ?? null, source: res?.source, loading: snapshot.id === id ? snapshot.loading : !!id, reload };
+}
+
+export async function clearContentCache(ids:string[]) {
+  if(downloading.size)throw new Error('Дождитесь загрузки музея');
+  for(const id of ids)removePack(id);
+  if(isWeb){const keys=Object.keys(globalThis.localStorage??{});for(const key of keys)if(key.startsWith('test-museum/content/')||key.startsWith('test-museum/download/'))globalThis.localStorage.removeItem(key);}
+  else{try{const d=cacheDir();if(d.exists)d.delete();}catch{};await Image.clearDiskCache().catch(()=>false);await Image.clearMemoryCache().catch(()=>false);}
+  packMemo.clear();catalogMemo=null;catalogFetchedAt=0;
 }
 
 export function forgetPack(id: string) {

@@ -1,4 +1,6 @@
 import { useStore } from '@/lib/store';
+import voices from '@/data/voice.json';
+import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -20,7 +22,10 @@ export type Track = {
 type Ctx = {
   track: Track | null;
   playing: boolean;
+  canSeek:boolean;seek:(delta:number)=>void;
   progress: number; // 0..1
+  timing: {current:number;total:number}|null;
+  sentenceIndex:number;
   rate: number;
   play: (t: Track) => void;
   toggle: () => void;
@@ -39,7 +44,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [index, setIndex] = useState(0);
-  const { state, set } = useStore();
+  const [timing,setTiming]=useState<{current:number;total:number}|null>(null);
+  const { state, set, markSeen } = useStore();
+  const activeKey=useRef<string|null>(null);
   const rate = [0.75, 1, 1.25, 1.5, 2].includes(state.speechRate) ? state.speechRate : 1;
   const setRate = useCallback((r: number) => {
     if ([0.75, 1, 1.25, 1.5, 2].includes(r)) set({ speechRate: r });
@@ -56,6 +63,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (i >= parts.current.length) {
         setPlaying(false);
         setIndex(parts.current.length);
+        if(activeKey.current)markSeen(activeKey.current);
         onEnd.current?.();
         return;
       }
@@ -67,23 +75,76 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         onError: () => { if (sid === session.current) setPlaying(false); },
       });
     },
-    []
+    [markSeen]
   );
 
+  const audio=useRef<HTMLAudioElement|null>(null);
+  useEffect(()=>{if(audio.current)audio.current.playbackRate=rate},[rate]);
+  const release=useCallback(()=>{
+    const a=audio.current;
+    if(!a)return;
+    audio.current=null;
+    a.pause();
+    a.removeAttribute('src');
+    a.load();
+    if(navigator.mediaSession){
+      navigator.mediaSession.metadata=null;
+      for(const action of ['play','pause','seekbackward','seekforward','seekto'] as const){
+        try{navigator.mediaSession.setActionHandler(action,null)}catch{}
+      }
+    }
+  },[]);
   const play = useCallback(
     (t: Track) => {
       Speech.stop();
       session.current += 1;
       parts.current = splitSentences(t.text);
+      activeKey.current=t.key;
       setTrack(t);
       setPlaying(true);
+      release();
+      setIndex(0);setTiming(null);
+      const found=t.museumId==='tv'&&Object.entries(voices).find(([key,v])=>key.startsWith(t.exhibitId+'-')&&v.text===t.text);
+      if(Platform.OS==='web'&&found&&typeof Audio!=='undefined'){
+        const [file,v]=found;
+        const a=new Audio('/voice/'+file+'.mp3');
+        audio.current=a;
+        const sid=session.current;
+        let saved=state.audioPlace?.file===file?state.audioPlace.seconds:0;
+        const updateTiming=()=>{if(audio.current===a&&Number.isFinite(a.duration)&&a.duration>0)setTiming({current:a.currentTime,total:a.duration})};
+        a.onloadedmetadata=()=>{if(saved>0&&saved<a.duration-1)a.currentTime=saved;updateTiming()};
+        const remember=()=>{if(audio.current===a&&!a.ended&&a.currentTime>0){
+          saved=a.currentTime;set({audioPlace:{file,seconds:saved}})
+        }};
+        a.playbackRate=rate;
+        const resume=()=>{void a.play().catch(()=>{if(audio.current===a)setPlaying(false)})};
+        a.onplay=()=>{if(audio.current===a)setPlaying(true)};
+        a.onpause=()=>{remember();if(audio.current===a)setPlaying(false)};
+        a.ontimeupdate=()=>{updateTiming();if(Math.abs(a.currentTime-saved)>4)remember();if(audio.current===a&&!a.ended)setIndex(Math.max(0,v.marks.filter(m=>m<=a.currentTime).length-1))};
+        a.onended=()=>{if(audio.current===a){updateTiming();set({audioPlace:undefined});setIndex(parts.current.length);setPlaying(false);markSeen(t.key);onEnd.current?.()}};
+        a.onerror=()=>{if(audio.current===a){release();setTiming(null);setPlaying(true);speakFrom(0,sid,rateRef.current)}};
+        if(navigator.mediaSession){
+          const ms=navigator.mediaSession;
+          try{
+            ms.metadata=new MediaMetadata({title:t.title,artist:t.subtitle});
+            ms.setActionHandler('play',resume);
+            ms.setActionHandler('pause',()=>a.pause());
+            ms.setActionHandler('seekbackward',()=>{a.currentTime=Math.max(0,a.currentTime-10)});
+            ms.setActionHandler('seekforward',()=>{a.currentTime=Math.min(a.duration,a.currentTime+10)});
+            ms.setActionHandler('seekto',d=>{if(d.seekTime!=null)a.currentTime=d.seekTime});
+          }catch{}
+        }
+        resume();return;
+      }
       speakFrom(0, session.current, rate);
     },
-    [rate, speakFrom]
+    [rate, speakFrom,release,state.audioPlace,set,markSeen]
   );
 
   const toggle = useCallback(() => {
     if (!track) return;
+    const a=audio.current;
+    if(a){if(a.paused){if(a.ended)a.currentTime=0;void a.play().catch(()=>setPlaying(false));}else a.pause();return;}
     if (playing) {
       session.current += 1;
       Speech.stop();
@@ -99,19 +160,24 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     session.current += 1;
     Speech.stop();
     setPlaying(false);
-    setTrack(null);
+    release();setTiming(null);activeKey.current=null;setTrack(null);
     setIndex(0);
-  }, []);
+  }, [release]);
 
   useEffect(() => () => {
-    Speech.stop();
-  }, []);
+    release();Speech.stop();
+  }, [release]);
 
-  const progress = parts.current.length ? Math.min(1, index / parts.current.length) : 0;
+  const progress = timing?Math.max(0,Math.min(1,timing.current/timing.total)):parts.current.length ? Math.min(1, index / parts.current.length) : 0;
 
+  const seek=useCallback((delta:number)=>{
+    const a=audio.current;
+    if(a&&isFinite(a.duration))a.currentTime=Math.min(a.duration,Math.max(0,a.currentTime+delta));
+  },[]);
+  const canSeek=!!audio.current;
   const value = useMemo(
-    () => ({ track, playing, progress, rate, play, toggle, close, setRate, onEnd }),
-    [track, playing, progress, rate, play, toggle, close, setRate]
+    () => ({ seek,canSeek,track, playing, progress, timing, sentenceIndex:index, rate, play, toggle, close, setRate, onEnd }),
+    [seek,canSeek,track, playing, progress, timing,index, rate, play, toggle, close, setRate]
   );
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }

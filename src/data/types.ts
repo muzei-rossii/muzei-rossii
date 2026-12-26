@@ -15,6 +15,8 @@ export type CatalogMuseum = {
   name: string;
   city: string;
   district?: string;
+  region?: string;
+  stamp?:string;
   address: string;
   lat: number;
   lon: number;
@@ -24,7 +26,7 @@ export type CatalogMuseum = {
   hasKids?: boolean;
   packVersion?: number;
   packBytes?: number; // размер для скачивания целиком
-  exhibitions?: { id: string; title: string; from?: string; to?: string; cover?: Photo }[]; // для главной и общего списка
+  exhibitions?: Exhibition[]; // для главной и общего списка
   exhibits?: { id: string; title: string }[]; // для поиска «Музей или экспонат», собирается скриптом
 };
 
@@ -36,11 +38,23 @@ export type Catalog = {
 
 export type Photo = { src: string; w?: number; h?: number; caption?: string };
 
+export type ThreadLink = { to: string; theme: string; kind: "theme" | "chronology" | "technology" | "biography" | "event"; reason: string };
+
 export type Exhibit = {
   id: string; // номер на табличке, его вводят на клавиатуре и кодируют в QR
   hall?: string; // id зала или ориентира
   title: string;
   year?: string;
+  visitKind?: 'object' | 'story' | 'external'; // only object is eligible for a physical thread
+  available?: boolean; // false only when explicitly unavailable
+  epoch?: string;
+  purpose?: string;
+  people?: string[];
+  inventors?: string[];
+  technologies?: string[];
+  events?: string[];
+  links?: ThreadLink[];
+  tags?: string[]; // редакционные темы для персонального маршрута
   facts?: { label: string; value: string }[];
   photos: Photo[];
   text: Partial<Record<Level, string>>;
@@ -62,6 +76,9 @@ export type Tour = {
 export type Exhibition = {
   id: string;
   title: string;
+  kind?: 'permanent' | 'temporary';
+  location?: string; // зал или корпус
+  price?: string; // стоимость, устанавливает музей
   from?: string; // даты цифрами: 01.12.2026
   to?: string;
   about?: string;
@@ -85,6 +102,8 @@ export type PackMuseum = {
   name: string;
   city: string;
   district?: string;
+  region?: string;
+  stamp?:string;
   address: string;
   lat: number;
   lon: number;
@@ -102,7 +121,7 @@ export type Pack = {
   version: number;
   museum: PackMuseum;
   guide?: Guide;
-  halls: { id: string; title: string }[];
+  halls: { id: string; title: string; plan?:string }[];
   exhibits: Exhibit[];
   tours: Tour[];
   exhibitions: Exhibition[];

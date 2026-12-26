@@ -17,52 +17,57 @@ export type Palette = {
   onInverse: string;
   overlay: string; // кнопки поверх фото
   danger: string;
+  gold: string;
+  threadBg: string;
+  threadText: string;
 };
 
 export const dark: Palette = {
-  bg: '#000000',
-  surface: '#161616',
-  surface2: '#222222',
+  bg: '#0C0D10',
+  surface: '#18191F',
+  surface2: '#272931',
   text: '#FFFFFF',
-  text2: '#D6D6D6',
-  muted: '#A3A3A3',
-  line: '#2E2E2E',
-  photo: '#1E1E1E',
-  photoText: '#7A7A7A',
-  accent: '#A12B38',
+  text2: '#E1E1E4',
+  muted: '#BDBFCB',
+  line: '#32343E',
+  photo: '#28282C',
+  photoText: '#BDBFCB',
+  accent: '#D70D39',
   onAccent: '#FFFFFF',
   inverse: '#FFFFFF',
   onInverse: '#000000',
   overlay: 'rgba(0,0,0,0.7)',
   danger: '#FF8A8A',
+  gold: '#FFD052', threadBg: '#202126', threadText: '#FFFFFF',
 };
 
 export const light: Palette = {
-  bg: '#FFFFFF',
-  surface: '#F3F3F3',
-  surface2: '#E9E9E9',
-  text: '#000000',
+  bg: '#F3F4F7',
+  surface: '#FFFFFF',
+  surface2: '#E8EAEE',
+  text: '#191919',
   text2: '#2B2B2B',
   muted: '#5C5C5C',
-  line: '#DEDEDE',
+  line: '#DDE0E5',
   photo: '#E6E6E6',
   photoText: '#6B6B6B',
-  accent: '#A12B38',
+  accent: '#D70D39',
   onAccent: '#FFFFFF',
   inverse: '#000000',
   onInverse: '#FFFFFF',
   overlay: 'rgba(0,0,0,0.6)',
   danger: '#B3261E',
+  gold: '#775400', threadBg: '#F5F5F6', threadText: '#17181B',
 };
 
 export const fonts = {
-  title: 'Unbounded_600SemiBold', // только короткие заголовки экранов
+  title: 'Onest_600SemiBold', // только короткие заголовки экранов
   body: 'Onest_400Regular',
   medium: 'Onest_500Medium',
   semi: 'Onest_600SemiBold',
   bold: 'Onest_700Bold',
 };
 
-export const radius = { s: 10, m: 14, l: 16, xl: 24, pill: 999 };
+export const radius = { s: 8, m: 14, l: 19, xl: 24, pill: 999 };
 
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 28 };

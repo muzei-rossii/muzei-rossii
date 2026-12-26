@@ -5,7 +5,9 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { LaunchScreen } from '@/components/brand';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PlayerProvider } from '@/lib/player';
@@ -17,26 +19,32 @@ function Root() {
   const { ready } = useStore();
   const c = useColors();
   const isDark = useIsDark();
-  const [fontsLoaded] = useFonts({ Unbounded_600SemiBold, Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold });
+  const [launch,setLaunch] = useState(true);
+  const [fontsLoaded,fontError] = useFonts({ Unbounded_600SemiBold, Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold });
 
   useEffect(() => {
-    if (fontsLoaded && ready) SplashScreen.hideAsync().catch(() => {});
-  }, [fontsLoaded, ready]);
+    if ((fontsLoaded || fontError) && ready) {
+      SplashScreen.hideAsync().catch(() => {});
+      const timer=setTimeout(()=>setLaunch(false),480);
+      return ()=>clearTimeout(timer);
+    }
+  }, [fontsLoaded, fontError, ready]);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(c.bg).catch(() => {});
   }, [c.bg]);
 
-  if (!fontsLoaded || !ready) return null;
+  if ((!fontsLoaded && !fontError) || !ready) return <View style={{flex:1}}><LaunchScreen/></View>;
 
   return (
-    <>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+    <View style={{flex:1}}>
+      <StatusBar style={launch || isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
         <Stack.Screen name="exhibit/[museumId]/[id]" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
-    </>
+      {launch && <LaunchScreen/>}
+    </View>
   );
 }
 

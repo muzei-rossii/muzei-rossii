@@ -32,6 +32,8 @@ export function formatDistance(m: number) {
 export const NEAR_RADIUS_M = 350;
 
 // Одна геопозиция на всё приложение, чтобы не спрашивать GPS на каждом экране
+let lastSuccessfulAt=0;
+let locating=false;
 let last: GeoState = { status: 'idle' };
 const listeners = new Set<(g: GeoState) => void>();
 function publish(g: GeoState) {
@@ -39,8 +41,12 @@ function publish(g: GeoState) {
   listeners.forEach((l) => l(g));
 }
 
+export function forgetLocation(){lastSuccessfulAt=0;publish({status:"idle"});}
+
 export async function locate(ask: boolean) {
-  publish({ status: 'loading' });
+  if(locating)return false;
+  locating=true;
+  if(last.status!=='ok')publish({ status: 'loading' });
   try {
     const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
     if (perm.status !== 'granted') {
@@ -48,19 +54,25 @@ export async function locate(ask: boolean) {
       return false;
     }
     const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    lastSuccessfulAt=Date.now();
     publish({ status: 'ok', lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy ?? null });
     return true;
   } catch {
-    publish({ status: 'error' });
+    if(last.status!=='ok')publish({ status: 'error' });
     return false;
-  }
+  } finally {locating=false;}
+}
+
+export async function refreshLocation(){
+  if(locating||last.status==='loading'||last.status==='denied'||(last.status==='ok'&&Date.now()-lastSuccessfulAt<60000))return;
+  await locate(false);
 }
 
 export function useGeo(enabled: boolean) {
   const [geo, setGeo] = useState<GeoState>(last);
   useEffect(() => {
     listeners.add(setGeo);
-    if (enabled && last.status === 'idle') locate(false);
+    if (enabled && last.status === 'idle') void refreshLocation();
     return () => {
       listeners.delete(setGeo);
     };

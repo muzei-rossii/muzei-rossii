@@ -1,15 +1,19 @@
+import {museumFilters,matchesMuseum,type MuseumFilter} from '@/lib/museum-filters';
+import {Edition,Artifact} from '@/components/edition';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { View } from "react-native";
+import { MuseumCover, covers } from '@/components/museum-cover';
+import { Landmark, MapIcon } from 'lucide-react-native';
 
 import { MiniPlayerDock } from '@/components/mini-player';
-import { Chips, Header, List, Row, Screen, SearchField, Segmented, T, Thumb } from '@/components/ui';
+import { Chips, Header, IconBtn, List, Row, Screen, SearchField, Segmented, T, Thumb } from '@/components/ui';
 import { useCatalog } from '@/lib/content';
 import { formatDistance, useGeo, withDistance } from '@/lib/geo';
 import { audioguides, museumsWord, norm } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
 
-type Filter = 'all' | 'guide' | 'kids' | 'saved';
+type Filter = MuseumFilter;
 
 export default function Museums() {
   const c = useColors();
@@ -29,10 +33,7 @@ export default function Museums() {
       (m) =>
         m.city === state.city &&
         (!query || norm(m.name).includes(query) || norm(m.district ?? '').includes(query)) &&
-        (filter === 'all' ||
-          (filter === 'guide' && m.connected) ||
-          (filter === 'kids' && m.hasKids) ||
-          (filter === 'saved' && !!state.downloads[m.id]))
+        matchesMuseum(m,filter,!!state.downloads[m.id])
     );
   }, [catalog, geo, q, filter, state.city, state.downloads]);
 
@@ -41,15 +42,15 @@ export default function Museums() {
     const query = norm(q);
     if (!catalog || !query) return [];
     return catalog.museums
-      .filter((m) => m.city === state.city && m.connected)
+      .filter((m) => m.city === state.city && m.connected && matchesMuseum(m,filter,!!state.downloads[m.id]))
       .flatMap((m) => (m.exhibits ?? []).map((e) => ({ ...e, museum: m })))
       .filter((e) => norm(e.title).includes(query) || e.id === query.replace(/^№\s*/, ''))
       .slice(0, 20);
-  }, [catalog, q, state.city]);
+  }, [catalog, q, state.city,filter,state.downloads]);
 
   return (
-    <Screen header={<Header title={state.city} />} bottom={80} footer={<MiniPlayerDock />}>
-      <T v="title">Музеи</T>
+    <Screen header={<Header title={state.city} right={<IconBtn icon={MapIcon} label="Карта музеев" onPress={()=>router.push('/map?from=list')}/>}/>} footer={<MiniPlayerDock />}>
+      <Edition title="Музеи" kind="search" detail=""/>
       <View style={{ marginTop: 14 }}>
         <SearchField value={q} onChange={setQ} placeholder="Музей или экспонат" autoFocus={focus === '1'} />
       </View>
@@ -60,24 +61,9 @@ export default function Museums() {
       )}
       <View style={{ marginTop: 12 }}>
         <Chips<Filter>
-          items={[
-            { id: 'all', title: 'Все' },
-            { id: 'guide', title: 'С гидом' },
-            { id: 'kids', title: 'Для детей' },
-            { id: 'saved', title: 'Скачанные' },
-          ]}
+          items={[...museumFilters]}
           value={filter}
           onChange={setFilter}
-        />
-      </View>
-      <View style={{ marginTop: 12 }}>
-        <Segmented
-          items={[
-            { id: 'list', title: 'Список' },
-            { id: 'map', title: 'Карта' },
-          ]}
-          value="list"
-          onChange={(k) => k === 'map' && router.push('/map')}
         />
       </View>
       {exhibits.length > 0 && (
@@ -101,7 +87,7 @@ export default function Museums() {
       )}
       {(!q.trim() || list.length > 0) && (
         <T v="small" color={c.muted} style={{ marginTop: 14 }}>
-          {q.trim() ? `Музеи · ${list.length}` : `${geo.status === 'ok' ? 'Ближе всего' : 'По алфавиту'} · ${museumsWord(list.length)}`}
+          {q.trim() ? `Музеи · ${list.length}` : `${geo.status === 'ok' ? 'Ближе всего' : 'Музеи'} · ${museumsWord(list.length)}`}
         </T>
       )}
       <List style={{ marginTop: 4, borderTopWidth: 0 }}>
@@ -109,8 +95,8 @@ export default function Museums() {
           <Row
             key={m.id}
             title={m.name}
-            sub={[m.district, m.dist != null ? formatDistance(m.dist) : null, m.connected ? audioguides(m.tours ?? 1) : 'гид скоро'].filter(Boolean).join(' · ')}
-            thumb={<Thumb museumId={m.id} />}
+            sub={[m.district,m.dist!=null?formatDistance(m.dist):null,m.connected?audioguides(m.tours??1):null].filter(Boolean).join(' · ')}
+            thumb={<View style={{width:70,borderRadius:15,overflow:"hidden"}}><MuseumCover id={m.id} height={76} compactCredit/></View>}
             onPress={() => router.push(`/museum/${m.id}`)}
             last={i === list.length - 1}
           />

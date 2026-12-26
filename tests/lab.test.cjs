@@ -1,0 +1,5 @@
+const test=require('node:test');const assert=require('node:assert/strict');
+const expand=require('../app.config.js');const config=require('../app.json').expo;
+test('isolated test package and OTA off by default',()=>{let c=expand({config});assert.equal(c.name,'Test Museum');assert.equal(c.android.package,'ru.muzeirossii.app.lab');assert.equal(c.updates.enabled,false);assert.equal(c.extra.contentUrl,'');assert.match(c.runtimeVersion,/^lab-native-/);});
+test('pilot Expo project cannot be used in the test package',()=>{const before=process.env.LAB_EXPO_PROJECT_ID;try{process.env.LAB_EXPO_PROJECT_ID='969ebbd4-9d2d-4097-b1db-54baa493cf22';assert.throws(()=>expand({config}),/отдельный Expo/);}finally{if(before===undefined)delete process.env.LAB_EXPO_PROJECT_ID;else process.env.LAB_EXPO_PROJECT_ID=before;}});
+test('patched CSS selector engine remains compatible with its default callable export',()=>{const css=require('css-select');const {Element}=require('domhandler');const child=new Element('path',{});const group=new Element('g',{class:'test'},[child]);child.parent=group;assert.equal(css.default('.test path',[group]).length,1);});

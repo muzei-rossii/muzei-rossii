@@ -1,0 +1,46 @@
+const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
+(async()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'museum-cabinet-')),password=crypto.randomBytes(20).toString('hex'),port=19000+Math.floor(Math.random()*2000),base='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,MUSEUM_DB:path.join(temp,'db.sqlite'),MUSEUM_MEDIA:path.join(temp,'media'),MUSEUM_ADMIN_PASSWORD:password,PORT:String(port)},stdio:['ignore','pipe','pipe']});
+ try{
+ await new Promise((ok,fail)=>{const t=setTimeout(()=>fail(Error('Server timeout')),10000);child.stdout.on('data',d=>{if(String(d).includes('Museum test')){clearTimeout(t);ok()}});child.on('exit',()=>{clearTimeout(t);fail(Error('Server exited'))})});
+ let cookie='';const req=(url,method='GET',data,c=cookie)=>fetch(base+url,{method,headers:{'Content-Type':'application/json',Cookie:c},...(data===undefined?{}:{body:JSON.stringify(data)})});
+ let r=await req('/api/login','POST',{login:'admin',password});assert.equal(r.status,200);cookie=r.headers.get('set-cookie').split(';')[0];
+ let draft=await (await req('/api/museum/tv/draft')).json();const old=JSON.parse(JSON.stringify(draft.pack));draft.pack.museum.about='Только тестовая запись';
+ r=await req('/api/museum/tv/draft','PUT',draft);assert.equal(r.status,200);const revision=(await r.json()).revision;
+ assert.equal((await (await req('/content/museums/tv/pack.json')).json()).museum.about,old.museum.about);
+ r=await req('/api/museum/tv/draft','PUT',draft);assert.equal(r.status,409);
+ r=await req('/api/museum/tv/publish','POST',{revision});assert.equal(r.status,200);
+ assert.equal((await (await req('/content/museums/tv/pack.json')).json()).museum.about,'Только тестовая запись');
+ r=await req('/api/museum/tv/codes','POST',{});assert.equal(r.status,200);const code=(await r.json()).code;
+ assert.equal((await req('/api/redeem','POST',{mid:'tv',code},'')).status,200);
+ assert.equal((await req('/api/redeem','POST',{mid:'tv',code},'')).status,400);
+ assert.equal((await req('/api/museum/tv/draft','GET',undefined,'')).status,401);
+ const editorPassword=crypto.randomBytes(16).toString('hex');
+ assert.equal((await req('/api/museum/tv/staff','POST',{login:'editor',password:editorPassword,role:'editor'})).status,200);
+ const ed=await req('/api/login','POST',{login:'editor',password:editorPassword},'');const ec=ed.headers.get('set-cookie').split(';')[0];
+ assert.equal((await req('/api/museum/tv/publish','POST',{revision:revision+1},ec)).status,403);
+ assert.equal((await req('/api/museums','POST',{id:'demo-second',name:'Тест 2',city:'Москва',address:'Тест',lat:55,lon:37})).status,201);
+ assert.equal((await req('/api/museum/demo-second/draft','GET',undefined,ec)).status,403);
+ assert.equal((await req('/api/request','POST',{contact:'',body:'Тест обращения'},'')).status,200);
+ const requests=await (await req('/api/requests')).json();assert.equal(requests.length,1);assert.equal((await req('/api/requests','PATCH',{id:requests[0].id,status:'closed'})).status,200);
+ assert.equal((await (await req('/api/requests')).json())[0].status,'closed');
+ assert.equal((await (await req('/api/museum/tv/analytics')).json()).totals[0].n,1);
+ assert.equal((await req('/api/museum/demo-second/staff','DELETE',{login:'editor'})).status,403);
+ assert.equal((await req('/api/museum/tv/staff','DELETE',{login:'editor'},ec)).status,403);
+ assert.equal((await req('/api/museum/tv/staff','DELETE',{login:'editor'})).status,200);
+ assert.equal((await req('/api/me','GET',undefined,ec)).status,401);
+ assert.equal((await req('/api/login','POST',{login:'editor',password:editorPassword},'')).status,401);
+ for(let i=0;i<5;i++)assert.equal((await req('/api/request','POST',{contact:'',body:'Тест'},'')).status,i===4?429:200);
+ const history=await (await req('/api/museum/tv/history')).json();
+ const restore={id:history.at(-1).id,revision:revision+1};
+ assert.equal((await req('/api/museum/tv/restore','POST',{id:restore.id})).status,409);
+ const results=await Promise.all([req('/api/museum/tv/restore','POST',restore),req('/api/museum/tv/draft','PUT',{pack:draft.pack,revision:restore.revision})]);
+ assert.deepEqual(results.map(x=>x.status).sort(),[200,409]);
+ assert.equal((await req('/api/museum/tv/publish','POST',{revision:restore.revision})).status,409);
+ assert.equal((await req('/api/museum/tv/restore','POST',{...restore,revision:restore.revision+1})).status,200);
+ assert.equal((await (await req('/api/museum/tv/draft')).json()).pack.museum.about,old.museum.about);
+ assert.equal((await (await req('/content/museums/tv/pack.json')).json()).museum.about,'Только тестовая запись');
+ console.log('PASS: draft, conflicts, publish, one-time QR, roles, cross-museum isolation, support, analytics.');
+ }finally{child.kill();await new Promise(ok=>child.once('exit',ok));fs.rmSync(temp,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});

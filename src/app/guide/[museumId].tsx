@@ -1,8 +1,9 @@
+import {Edition,Artifact} from '@/components/edition';
 import { PackUnavailable } from '@/components/pack-unavailable';
 import { useLocalSearchParams } from 'expo-router';
 import { Clock, ExternalLink, Mail, Phone, Send } from 'lucide-react-native';
 import React from 'react';
-import { Linking } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { Btn, Header, List, Row, Screen, Section, T } from '@/components/ui';
 import { usePack } from '@/lib/content';
@@ -15,13 +16,13 @@ export default function GuideScreen() {
   const { pack, loading, reload } = usePack(museumId);
   if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
   const g = pack.guide;
-  if (!g) return <Screen header={<Header title={pack.museum.name} />}><T v="title">Живой гид</T><T v="body" color={c.muted} style={{ marginTop: 12 }}>Музей пока не рассказал о живых гидах.</T></Screen>;
+  if (!g) return <Screen header={<Header title={pack.museum.name} />}><Edition title="Живой гид" kind="guide"/><T v="body" color={c.muted} style={{ marginTop: 12 }}>Музей пока не рассказал о живых гидах.</T></Screen>;
 
   const phoneLabel = g.phone?.replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, '+7 ($1) $2-$3-$4');
 
   return (
     <Screen header={<Header title={pack.museum.name} />}>
-      <T v="title">Живой гид</T>
+      <Edition title="Живой гид" kind="guide" detail="Запись напрямую у музея"/>
       {g.about ? (
         <T v="body" color={c.text2} style={{ marginTop: 12, fontSize: 17, lineHeight: 25 }}>
           {g.about}

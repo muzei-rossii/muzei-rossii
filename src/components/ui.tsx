@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
-import { ChevronLeft, ChevronRight, LucideIcon, Search } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Heart, Image as ImageIcon, LucideIcon, Search } from 'lucide-react-native';
 import React from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  AccessibilityInfo,
   Pressable,
   ScrollView,
   StyleProp,
@@ -17,6 +19,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TopScroll } from '@/components/top-scroll';
 import { Photo } from '@/data/types';
 import { photoUri } from '@/lib/content';
 import { useColors, useStore } from '@/lib/store';
@@ -27,30 +30,32 @@ import { fonts, radius, space } from '@/theme';
 type Variant = 'title' | 'name' | 'h3' | 'body' | 'reading' | 'strong' | 'small' | 'caption' | 'label';
 
 const V: Record<Variant, TextStyle> = {
-  title: { fontFamily: fonts.title, fontSize: 28, lineHeight: 33 }, // только короткие заголовки экранов
-  name: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 29 }, // названия музеев, экспонатов, выставок
-  h3: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22 },
+  title: { fontFamily: fonts.title, fontSize: 27, lineHeight: 34, letterSpacing:-.6 }, // только короткие заголовки экранов
+  name: { fontFamily: fonts.semi, fontSize: 23, lineHeight: 29, letterSpacing:-.4 }, // названия музеев, экспонатов, выставок
+  h3: { fontFamily: fonts.semi, fontSize: 17, lineHeight: 23 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23 },
-  reading: { fontFamily: fonts.body, fontSize: 18, lineHeight: 28 }, // текст рассказа
+  reading: { fontFamily: fonts.body, fontSize: 17, lineHeight: 26 }, // текст рассказа
   strong: { fontFamily: fonts.semi, fontSize: 16, lineHeight: 21 },
   small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19 },
   caption: { fontFamily: fonts.semi, fontSize: 13, lineHeight: 17 },
-  label: { fontFamily: fonts.semi, fontSize: 13, lineHeight: 16, letterSpacing: 1.2, textTransform: 'uppercase' },
+  label: { fontFamily: fonts.semi, fontSize: 13, lineHeight: 16, letterSpacing: .6, textTransform: 'uppercase' },
 };
 
 export function T({ v = 'body', color, style, ...rest }: TextProps & { v?: Variant; color?: string }) {
   const c = useColors();
   const { state } = useStore();
   const base = V[v];
-  const k = state.largeText && v !== 'title' ? 1.2 : 1;
+  const k = state.largeText ? 1.18 : 1;
+  const override = StyleSheet.flatten(style) ?? {};
+  const scaled = k!==1 ? {fontSize:(override.fontSize??base.fontSize??16)*k,lineHeight:Math.max((override.lineHeight??base.lineHeight??22)*k,(override.fontSize??base.fontSize??16)*k*1.25)}:null;
   return (
     <Text
       {...rest}
       style={[
         base,
         { color: color ?? c.text },
-        k !== 1 && { fontSize: (base.fontSize ?? 16) * k, lineHeight: (base.lineHeight ?? 22) * k },
         style,
+        scaled,
       ]}
     />
   );
@@ -84,13 +89,13 @@ export function Screen({
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {header ?? <View style={{ height: insets.top + 12 }} />}
       {scroll ? (
-        <ScrollView
-          contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: bottom + insets.bottom + 32 }}
+        <TopScroll
+          contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: bottom + insets.bottom + 32, width: '100%', maxWidth: 900, alignSelf: 'center' }}
           showsVerticalScrollIndicator={false}>
           {children}
-        </ScrollView>
+        </TopScroll>
       ) : (
-        <View style={{ flex: 1, paddingHorizontal: pad }}>{children}</View>
+        <View style={{ flex: 1, paddingHorizontal: pad, width: '100%', maxWidth: 900, alignSelf: 'center' }}>{children}</View>
       )}
       {footer}
     </View>
@@ -101,7 +106,7 @@ export function Header({ title, right, onBack }: { title?: string; right?: React
   const c = useColors();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 8, paddingBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+    <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <IconBtn icon={ChevronLeft} label="Назад" onPress={onBack ?? goBack} />
       <T v="strong" color={c.text2} style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
         {title}
@@ -152,6 +157,12 @@ export function IconBtn({
   );
 }
 
+export function FavoriteButton({selected,onPress,overlay=false}:{selected:boolean;onPress:()=>void;overlay?:boolean}) {
+ const c=useColors(), scale=React.useRef(new Animated.Value(1)).current;
+ const animate=()=>{onPress();AccessibilityInfo.isReduceMotionEnabled().then(reduced=>{if(!reduced){scale.setValue(.82);Animated.spring(scale,{toValue:1,useNativeDriver:true,speed:22,bounciness:10}).start();}}).catch(()=>{});};
+ return <Pressable accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={selected?'Убрать из избранного':'В избранное'} onPress={animate} style={{width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center',backgroundColor:overlay?c.overlay:'transparent'}}><Animated.View style={{transform:[{scale}]}}><Heart size={25} fill={selected?c.accent:'none'} color={selected?c.accent:overlay?'#FFFFFF':c.text} strokeWidth={2}/></Animated.View></Pressable>;
+}
+
 /* ---------- Кнопки ---------- */
 
 export function Btn({
@@ -167,15 +178,15 @@ export function Btn({
   title: string;
   sub?: string;
   onPress?: () => void;
-  kind?: 'accent' | 'dark' | 'inverse';
+  kind?: 'accent' | 'dark' | 'inverse' | 'thread';
   icon?: LucideIcon;
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
-  const bg = kind === 'accent' ? c.accent : kind === 'inverse' ? c.inverse : c.surface2;
-  const fg = kind === 'accent' ? c.onAccent : kind === 'inverse' ? c.onInverse : c.text;
+  const bg = kind === 'thread' ? '#FFD052' : kind === 'accent' ? c.accent : kind === 'inverse' ? c.inverse : c.surface2;
+  const fg = kind === 'thread' ? '#0C0D10' : kind === 'accent' ? c.onAccent : kind === 'inverse' ? c.onInverse : c.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -183,21 +194,21 @@ export function Btn({
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => [
-        { minHeight: 54, borderRadius: radius.m, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
+        { minHeight: 52, borderRadius: 19, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
         style,
       ]}>
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth:'100%' }}>
             {Icon && <Icon size={20} color={fg} strokeWidth={1.75} />}
-            <T v="h3" color={fg} style={{ fontSize: 16 }}>
+            <T v="h3" color={fg} style={{ fontSize: 16, flexShrink:1,textAlign:'center' }}>
               {title}
             </T>
           </View>
           {sub ? (
-            <T v="caption" color={fg} style={{ opacity: 0.8, marginTop: 2, fontFamily: fonts.medium }}>
+            <T v="caption" color={fg} style={{ opacity: 0.8, marginTop: 2, fontFamily: fonts.medium,textAlign:'center' }}>
               {sub}
             </T>
           ) : null}
@@ -236,15 +247,15 @@ export function Row({
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 14,
-        minHeight: 64,
+        gap: 11,
+        minHeight: 66,
         paddingVertical: 10,
-        borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth * 2,
+        borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
         borderBottomColor: c.line,
         opacity: pressed ? 0.6 : 1,
       })}>
       {thumb}
-      {Icon && <Icon size={24} color={c.text2} strokeWidth={1.75} />}
+      {Icon && <View style={{width:36,height:36,borderRadius:13,backgroundColor:c.surface2,alignItems:"center",justifyContent:"center"}}><Icon size={19} color={c.text} strokeWidth={1.7}/></View>}
       <View style={{ flex: 1, minWidth: 0 }}>
         <T v="strong" style={bold ? { fontFamily: fonts.bold } : undefined}>
           {title}
@@ -262,19 +273,19 @@ export function Row({
 
 export function List({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
-  return <View style={[{ borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: c.line }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor:c.surface,borderRadius:20,paddingHorizontal:14,paddingVertical:3 }, style]}>{children}</View>;
 }
 
 export function Section({ title, onAll, style }: { title: string; onAll?: () => void; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
   return (
-    <View style={[{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 24, marginBottom: 6 }, style]}>
-      <T v="label" color={c.muted}>
+    <View style={[{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 27, marginBottom: 13 }, style]}>
+      <T v="h3" style={{fontSize:20,lineHeight:25,letterSpacing:-.5,flexShrink:1}}>
         {title}
       </T>
       {onAll && (
         <Pressable onPress={onAll} hitSlop={10}>
-          <T v="caption" style={{ textDecorationLine: 'underline', fontSize: 14 }}>
+          <T v="caption" style={{ fontSize: 14 }}>
             Все
           </T>
         </Pressable>
@@ -292,7 +303,7 @@ export function Card({ children, onPress, style, accent }: { children: React.Rea
       accessibilityRole={onPress ? 'button' : undefined}
       onPress={onPress}
       style={({ pressed }) => [
-        { borderRadius: radius.l, backgroundColor: accent ? c.accent : c.surface, padding: 16, opacity: pressed && onPress ? 0.8 : 1 },
+        { borderRadius: 21, borderWidth: 0, borderColor: accent ? c.accent : c.line, backgroundColor: accent ? c.accent : c.surface, padding: 16, opacity: pressed && onPress ? 0.8 : 1 },
         style,
       ]}>
       {children}
@@ -312,8 +323,8 @@ export function Chips<K extends string>({ items, value, onChange }: { items: { i
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(it.id)}
-            style={{ height: 36, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: on ? c.inverse : c.surface2, justifyContent: 'center' }}>
-            <T v="caption" color={on ? c.onInverse : c.text} style={{ fontSize: 14 }}>
+            style={{ minHeight: 44, marginRight:9, paddingHorizontal: 2, borderBottomWidth:3,borderBottomColor:on?c.accent:"transparent", justifyContent: 'center' }}>
+            <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: 15 }}>
               {it.title}
             </T>
           </Pressable>
@@ -335,8 +346,8 @@ export function Segmented<K extends string>({ items, value, onChange }: { items:
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(it.id)}
-            style={{ flex: 1, height: 38, borderRadius: radius.pill, backgroundColor: on ? c.inverse : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-            <T v="caption" color={on ? c.onInverse : c.text} style={{ fontSize: 14, fontFamily: fonts.bold }}>
+            style={{ flex: 1, minHeight: 48, paddingHorizontal: 3, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: on ? c.inverse : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+            <T v="caption" color={on ? c.onInverse : c.text} style={{ fontSize: 13, textAlign: 'center', fontFamily: fonts.bold }}>
               {it.title}
             </T>
           </Pressable>
@@ -349,7 +360,7 @@ export function Segmented<K extends string>({ items, value, onChange }: { items:
 export function SearchField({ value, onChange, placeholder, autoFocus }: { value: string; onChange: (s: string) => void; placeholder: string; autoFocus?: boolean }) {
   const c = useColors();
   return (
-    <View style={{ height: 50, borderRadius: radius.m, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>
+    <View style={{ height: 54, borderRadius: radius.m, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>
       <Search size={20} color={c.muted} strokeWidth={1.75} />
       <TextInput
         value={value}
@@ -370,10 +381,11 @@ export function Toggle({ title, value, onChange }: { title: string; value: boole
   return (
     <Pressable
       accessibilityRole="switch"
+      aria-checked={value}
       accessibilityState={{ checked: value }}
       onPress={() => onChange(!value)}
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderBottomColor: c.line }}>
-      <T v="strong">{title}</T>
+      <T v="strong" style={{flex:1,paddingRight:12}}>{title}</T>
       <View style={{ width: 50, height: 30, borderRadius: 15, backgroundColor: value ? c.accent : c.surface2, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
         <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF' }} />
       </View>
@@ -390,8 +402,9 @@ export function Thumb({ museumId, photo, size = 56, w, h, label, r = 12 }: { mus
   if (uri) return <Image source={{ uri }} style={style} contentFit="cover" transition={150} placeholder={{ blurhash: 'L03+~pfQfQfQfQfQfQfQfQfQfQfQ' }} />;
   return (
     <View style={[style, { alignItems: 'center', justifyContent: 'center' }]}>
+      <ImageIcon size={Math.min(36, (h ?? size) / 3)} color={c.photoText} strokeWidth={1.3} />
       {label ? (
-        <T v="caption" color={c.photoText} style={{ fontSize: 11, letterSpacing: 1, textAlign: 'center' }}>
+        <T v="caption" color={c.photoText} style={{ fontSize: 11, marginTop: 5, textAlign: 'center' }}>
           {label}
         </T>
       ) : null}
@@ -416,7 +429,7 @@ export function EmptyState({
 }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: 'row', gap: 14, paddingVertical: 16 }}>
+    <View style={{ flexDirection: 'row', gap: 14, padding: 16, marginTop: 10, borderRadius: radius.l, backgroundColor: c.surface }}>
       <Icon size={26} color={c.text2} strokeWidth={1.75} />
       <View style={{ flex: 1 }}>
         <T v="h3" style={{ fontSize: 16 }}>
@@ -429,7 +442,7 @@ export function EmptyState({
           <Pressable
             onPress={onAction}
             style={{ alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 16, height: 38, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: c.surface2 }}>
-            <T v="caption" style={{ fontSize: 14, fontFamily: fonts.bold }}>
+            <T v="caption" style={{ fontSize: 13, textAlign: 'center', fontFamily: fonts.bold }}>
               {action}
             </T>
           </Pressable>

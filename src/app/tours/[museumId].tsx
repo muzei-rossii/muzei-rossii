@@ -1,15 +1,17 @@
+import {Edition,Artifact} from '@/components/edition';
 import { PackUnavailable } from '@/components/pack-unavailable';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Users } from 'lucide-react-native';
+import { ChevronRight, Headphones, Users, Play, Clock, ListChecks } from 'lucide-react-native';
 import React from 'react';
-import { View } from 'react-native';
+import { View, Pressable } from 'react-native';
 
 import { MiniPlayerDock } from '@/components/mini-player';
-import { Header, List, Row, Screen, Section, Segmented, T } from '@/components/ui';
+import { Card, Header, List, Row, Screen, Section, Segmented, T } from '@/components/ui';
 import { Level, LEVELS } from '@/data/types';
 import { usePack } from '@/lib/content';
-import { exhibitsWord, hasKids } from '@/lib/museum';
+import { timed, tourById, exhibitsWord, hasKids } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
+import { radius } from '@/theme';
 
 export default function Tours() {
   const c = useColors();
@@ -24,46 +26,41 @@ export default function Tours() {
   const progress = state.progress[museumId];
 
   const start = (tourId: string) => {
-    const t = pack.tours.find((x) => x.id === tourId)!;
-    const i = progress?.tourId === tourId ? progress.index : 0;
-    saveProgress(museumId, { tourId, index: i, title: t.title });
-    router.push(`/exhibit/${museumId}/${t.stops[i]}?tour=${tourId}&i=${i}`);
+    const t = tourById(pack,tourId)!;
+    const i = progress?.tourId === tourId ? Math.min(progress.index,t.stops.length-1) : 0;
+    if(progress?.tourId===tourId)router.push(`/exhibit/${museumId}/${t.stops[i]}?tour=${tourId}&i=${i}`);
+    else router.push(`/stops/${museumId}/${tourId}?preview=1`);
   };
 
   return (
-    <Screen header={<Header title={pack.museum.name} />} bottom={80} footer={<MiniPlayerDock />}>
-      <T v="title">Экскурсии</T>
-      <Section title="Как рассказывать" style={{ marginTop: 18 }} />
+    <Screen header={<Header title={pack.museum.name} />} footer={<MiniPlayerDock />}>
+      <Edition title="Экскурсии" kind="tour" detail=""/>
+      <Section title="Формат рассказа" style={{ marginTop: 18 }} />
       <Segmented<Level> items={levels} value={state.level === 'kid' && !kids ? 'long' : state.level} onChange={(level) => set({ level })} />
       <T v="small" color={c.muted} style={{ marginTop: 8 }}>
-        Запомним для всех музеев.{kids ? '' : ' Детского рассказа в этом музее пока нет.'}
+        {kids ? "Выбранный формат сохранится." : "Детский формат пока недоступен."}
       </T>
 
-      <Section title="Аудиогид · бесплатно" />
-      <List>
-        {tours.map((t, i) => {
+      <Section title="Подобрать по времени" />
+      {!!pack.tours.length&&<List>{[15,30,60].map(n=>{
+        const route=timed(pack,n,state.level,state.speechRate);
+        return route && <Row key={n} icon={Clock} title={route.title} sub={(progress?.tourId===route.id?'Продолжить · ':'')+route.subtitle} onPress={()=>start(route.id)}/>
+      })}</List>}
+      {!pack.tours.length&&<T>В музее пока нет маршрутов.</T>}<T v="small" color={c.muted} style={{marginTop:8}}>Время примерное: с учётом осмотра и переходов.</T>
+      <Section title="Готовые маршруты" />
+      <View style={{ gap: 10 }}>
+        {tours.map((t) => {
           const going = progress?.tourId === t.id;
+          const overview = t.kind === 'overview';
           return (
-            <Row
-              key={t.id}
-              bold={t.kind === 'overview'}
-              title={t.title}
-              sub={going ? `Продолжить с ${progress.index + 1} из ${t.stops.length}` : `${t.minutes} мин · ${exhibitsWord(t.stops.length)}${t.subtitle ? ` · ${t.subtitle}` : ''}`}
-              onPress={() => start(t.id)}
-              last={i === tours.length - 1}
-            />
+            <Pressable key={t.id} accessibilityRole="button" onPress={()=>start(t.id)} style={{borderRadius:24,padding:18,backgroundColor:overview?c.accent:c.surface,borderWidth:1,borderColor:overview?c.accent:c.line,gap:12}}>
+              <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Headphones color={overview?'#FFF':c.muted} size={20}/><T v="caption" color={overview?'#FFF':c.muted}>{going?'Продолжить с '+(progress.index+1)+' из '+t.stops.length:`${t.minutes} мин · ${exhibitsWord(t.stops.length)}`}</T></View>
+              <View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{flex:1,gap:6}}><T v="name" style={{fontSize:overview?26:21,lineHeight:overview?31:26}} color={overview?'#FFF':c.text}>{t.title}</T>{t.subtitle&&<T v="small" color={overview?'#FFF':c.muted}>{t.subtitle}</T>}</View><View style={{width:48,height:48,borderRadius:24,backgroundColor:overview?'#FFF':c.surface2,alignItems:'center',justifyContent:'center'}}><ChevronRight size={22} color={overview?c.accent:c.text}/></View></View>
+            </Pressable>
           );
         })}
-      </List>
+      </View>
 
-      {pack.guide && (
-        <>
-          <Section title="С человеком" />
-          <List>
-            <Row icon={Users} title="Живой гид" sub="Экскурсии с сотрудником" onPress={() => router.push(`/guide/${museumId}`)} last />
-          </List>
-        </>
-      )}
       <View style={{ height: 12 }} />
     </Screen>
   );

@@ -1,3 +1,4 @@
+import {Edition,Artifact} from '@/components/edition';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Navigation } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
@@ -45,7 +46,7 @@ export default function City() {
 
   return (
     <Screen header={<Header />}>
-      <T v="title">Город</T>
+      <Edition title="Город" kind="city" detail=""/>
       <View style={{ marginTop: 14 }}>
         <SearchField value={q} onChange={setQ} placeholder="Название города" />
       </View>

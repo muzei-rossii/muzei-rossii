@@ -1,13 +1,16 @@
-// Поддерживаем только номера и ссылки на наши маршруты.
-export function parseCode(data: string, siteUrl = 'https://muzei-rossii.github.io/muzei-rossii'): { museumId?: string; exhibitId?: string } | null {
-  const value = data.trim();
-  const bases = [siteUrl.replace(/\/$/, ''), 'https://muzei-rossii.github.io/muzei-rossii'];
-  const prefix = bases.find((b) => value.startsWith(b + '/'));
-  const route = prefix ? value.slice(prefix.length) : value.replace(/^muzei:\/\//i, '');
-  const exhibit = route.match(/^\/?e\/([a-z0-9_-]+)\/([a-z0-9_-]+)\/?$/i);
-  if (exhibit) return { museumId: exhibit[1], exhibitId: exhibit[2] };
-  const museum = route.match(/^\/?m\/([a-z0-9_-]+)\/?$/i);
-  if (museum) return { museumId: museum[1] };
-  const number = value.match(/^(?:muzei:\/\/exhibit\/)?(\d{1,5})$/);
-  return number ? { exhibitId: number[1] } : null;
+const LEGACY='https://muzei-rossii.github.io/muzei-rossii';
+export const validId=(s:unknown):s is string=>typeof s==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(s)&&!['constructor','prototype','__proto__'].includes(s.toLowerCase());
+export function parseCode(data: string, siteUrl = LEGACY): { museumId?: string; exhibitId?: string } | null {
+  if(typeof data!=='string'||data.length>512)return null;
+  const value=data.trim();
+  if(!value||/[\u0000-\u001f\u007f%?#\\]/.test(value))return null;
+  const bases=[siteUrl.replace(/\/$/,''),LEGACY].filter(x=>/^https:\/\//.test(x));
+  const prefix=bases.find(b=>value.startsWith(b+'/'));
+  const route=prefix?value.slice(prefix.length):value.replace(/^muzei(?:-lab)?:\/\//i,'');
+  const exhibit=route.match(/^\/?e\/([^/]+)\/([^/]+)\/?$/i);
+  if(exhibit&&validId(exhibit[1])&&validId(exhibit[2]))return {museumId:exhibit[1],exhibitId:exhibit[2]};
+  const museum=route.match(/^\/?m\/([^/]+)\/?$/i);
+  if(museum&&validId(museum[1]))return {museumId:museum[1]};
+  const number=value.match(/^(?:muzei(?:-lab)?:\/\/exhibit\/)?(\d{1,5})$/);
+  return number?{exhibitId:number[1]}:null;
 }

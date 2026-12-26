@@ -50,7 +50,7 @@ for (const m of catalog.museums) {
   m.packBytes = dirSize(dir);
   m.tours = pack.tours.length;
   m.hasKids = pack.exhibits.some((e) => e.text && e.text.kid);
-  m.exhibitions = (pack.exhibitions || []).map((x) => ({ id: x.id, title: x.title, from: x.from, to: x.to, cover: x.cover }));
+  m.exhibitions = (pack.exhibitions || []).map((x) => ({ ...x }));
   if (!m.exhibitions.length) delete m.exhibitions;
   // Номера и названия экспонатов для поиска на главной, без текстов и фото
   m.exhibits = pack.exhibits.map((e) => ({ id: e.id, title: e.title }));
