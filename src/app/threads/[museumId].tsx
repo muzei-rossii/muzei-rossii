@@ -73,7 +73,7 @@ export default function Threads() {
    </>}
   </> : thread ? <>
    <View style={{backgroundColor:c.surface,borderRadius:24,padding:20,gap:7,borderLeftWidth:3,borderLeftColor:'#FFD052'}}><T v="caption" color={c.gold}>{thread.finished?'Нить завершена':'Ваш интерес'}</T><T v="name">{thread.interest}</T><T v="small" color={c.muted}>Просмотрено: {history.length}</T></View>
-   {(history.length>0||next)&&<Reveal key={thread.updated}>
+   {history.length>0&&<Reveal key={thread.updated}>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingVertical:6}} ref={el=>{if(el)requestAnimationFrame(()=>el.scrollToEnd({animated:false}))}}>
      {[...history.map(step=>objects.find(e=>e.id===step.id)),...(!thread.finished&&next?[next.exhibit]:[])].map((obj,i)=>obj&&<Pressable key={obj.id} accessibilityRole="button" onPress={()=>router.push(`/exhibit/${museumId}/${obj.id}?thread=1`)} style={{width:126,alignItems:'center',gap:6}}>
       <View style={{borderRadius:19,borderWidth:2,padding:2,borderColor:i===history.length?'#FFCA40':c.line}}>
@@ -90,7 +90,7 @@ export default function Threads() {
    </Reveal>}
    {!thread.finished&&<>
    <T v="h3">Следующий предмет</T>
-   {next?<Reveal key={next.exhibit.id}><Card style={{gap:12}}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}>{next.exhibit.photos.length>0?<Thumb museumId={museumId} photo={next.exhibit.photos[0]} size={78}/>:<Artifact small id={next.exhibit.id}/>}<View style={{flex:1,gap:4}}><T v="caption" color={c.gold}>{next.exhibit.hall?pack.halls.find(h=>h.id===next.exhibit.hall)?.title:'Связанный предмет'}</T><T v="name">{next.exhibit.title}</T></View></View>
+   {next?<Reveal key={next.exhibit.id}><Card style={{gap:12}}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}>{!history.length&&(next.exhibit.photos.length>0?<Thumb museumId={museumId} photo={next.exhibit.photos[0]} size={78}/>:<Artifact small id={next.exhibit.id}/>)}<View style={{flex:1,gap:4}}><T v="caption" color={c.gold}>{next.exhibit.hall?pack.halls.find(h=>h.id===next.exhibit.hall)?.title:'Связанный предмет'}</T><T v="name">{next.exhibit.title}</T></View></View>
    <T color={c.text2}>{next.reason}</T>
 
    <Btn title="Открыть описание" icon={ArrowRight} kind="dark" onPress={()=>router.push(`/exhibit/${museumId}/${next.exhibit.id}?thread=1`)}/>

@@ -1,5 +1,5 @@
 import {Reveal} from '@/components/reveal';
-import {LinearGradient} from 'expo-linear-gradient';
+
 import { TopScroll } from '@/components/top-scroll';
 import * as Network from 'expo-network';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -72,9 +72,9 @@ export default function MuseumScreen() {
     <View style={{ height: heroHeight, overflow:"hidden", backgroundColor: c.photo }}>
       <Reveal zoom><MuseumCover id={id} photo={pack?.museum.cover} height={heroHeight} large /></Reveal>
       <View pointerEvents="none" style={{position:'absolute',left:0,right:0,bottom:0,top:0}}>
-       <LinearGradient colors={['#00000000','#00000022','#000000DB']} style={{flex:1,justifyContent:'flex-end',paddingHorizontal:20,paddingBottom:36}}>
+       <View style={{flex:1,justifyContent:'flex-end',paddingHorizontal:20,paddingBottom:36}}>
         <T v="name" color="#FFFFFF" style={{fontSize:width>=700?44:name.length>35?24:32,lineHeight:width>=700?49:name.length>35?28:36,letterSpacing:-1}}>{name}</T>
-       </LinearGradient>
+       </View>
       </View>
 
     </View>
