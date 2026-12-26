@@ -27,15 +27,15 @@ export default function Home(){
  const list=museums.filter(m=>matchesMuseum(m,filter,!!state.downloads[m.id]));
  if(geo.status!=='ok')list.sort((a,b)=>Number(b.connected)-Number(a.connected)||Number(!!covers[b.id])-Number(!!covers[a.id]));
  const card=(m:typeof list[number],hero=false)=>{
-  const photo=covers[m.id],h=hero?(wide?255:Math.min(248,width*.60)):wide?196:width*.35;
+  const photo=covers[m.id],h=hero?(wide?344:Math.min(350,width*.79)):wide?228:width*.46;
   const label=[m.dist!=null?formatDistance(m.dist):null,m.district].filter(Boolean).join(' · ');
   return <View key={m.id} style={{width:hero?'100%':((100/cols)+'%') as `${number}%`,paddingHorizontal:hero?0:6,marginBottom:hero?0:20}}>
    <Pressable accessibilityRole="button" accessibilityLabel={'Открыть музей: '+m.name} onPress={()=>router.push('/museum/'+m.id)} style={({pressed})=>({opacity:pressed?.78:1})}>
-    <View pointerEvents="none" style={{borderRadius:hero?26:18,overflow:'hidden',height:h}}>
+    <View pointerEvents="none" style={{borderRadius:hero?18:12,overflow:'hidden',height:h}}>
      {photo?<MuseumCover id={m.id} height={h} compactCredit/>:<Poster id={m.id}/>}
      <LinearGradient colors={hero?['#0005','#0000','#05061055','#05060bef']:['#0003','#0000','#0001','#0003']} locations={[0,.3,.56,1]} style={StyleSheet.absoluteFill}/>
      {hero&&<View style={{position:'absolute',bottom:20,left:20,right:16,flexDirection:'row',alignItems:'flex-end',gap:6}}>
-      <View style={{flex:1,gap:9}}><T v="name" color="#fff" numberOfLines={3} adjustsFontSizeToFit style={{fontSize:wide?34:width<360?24:28,lineHeight:wide?38:width<360?27:32,letterSpacing:-.9,maxWidth:wide?520:278}}>{m.name}</T>
+      <View style={{flex:1,gap:9}}><T v="name" color="#fff" numberOfLines={3} adjustsFontSizeToFit style={{fontSize:wide?42:width<360?27:33,lineHeight:wide?47:width<360?31:37,letterSpacing:-1.15,maxWidth:wide?520:278}}>{m.name}</T>
       <T v="small" color="#efeff3">{label}</T></View>
       <View style={{width:42,height:42,borderRadius:24,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><ArrowUpRight size={23} color="#121318"/></View>
      </View>}
@@ -69,10 +69,10 @@ export default function Home(){
   <View style={{height:13}}/>
   {last&&lastMuseum&&<View style={{marginBottom:12}}><ResumeTour mid={last[0]} progress={last[1]} name={lastMuseum.name}/></View>}
   {list[0]&&card(list[0],true)}
-  <Pressable accessibilityRole="button" onPress={()=>router.push('/exhibitions')} style={{flexDirection:'row',alignItems:'center',gap:12,padding:15,borderRadius:16,backgroundColor:c.surface,borderWidth:1,borderColor:c.line,marginTop:16}}><Frame size={23} color={c.text}/><View style={{flex:1}}><T v="strong">Выставки</T><T v="small" color={c.muted}>В музеях города</T></View><ChevronRight size={19} color={c.muted}/></Pressable>
+  <Pressable accessibilityRole="button" onPress={()=>router.push('/exhibitions')} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:18,borderBottomWidth:1,borderColor:c.line,marginTop:4}}><View style={{width:56,height:66,overflow:"hidden",borderRadius:7,backgroundColor:"#470E24",justifyContent:"center",alignItems:"center"}}>{[0,1,2,3,4,5].map(i=><View key={i} style={{position:"absolute",width:32+i*8,height:48+i*8,borderRadius:90,borderColor:"#FF93AC",borderWidth:1.2,top:4+i*2,left:6+i*2,transform:[{rotate:"32deg"}]}}/> )}</View><View style={{flex:1}}><T v="strong">Выставки</T><T v="small" color={c.muted}>Афиша музеев города</T></View><ChevronRight size={19} color={c.muted}/></Pressable>
 
   {(list.length!==1||!state.useLocation||geo.status==='denied'||geo.status==='error')&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16,marginBottom:10,gap:8}}>
-   <T v="name" style={{fontSize:20,lineHeight:26,letterSpacing:-.5,flex:1}}>{list.length>1?'Другие музеи':list.length===1?'Поиск рядом':geo.status==='ok'?'Музеи рядом':'Музеи города'}</T>
+   <T v="name" style={{fontSize:20,lineHeight:26,letterSpacing:-.5,flex:1}}>{list.length>1?'Ещё в городе':list.length===1?'Поиск рядом':geo.status==='ok'?'Музеи рядом':'Музеи города'}</T>
    {(!state.useLocation||geo.status==='denied'||geo.status==='error')?<Pressable accessibilityRole="button" accessibilityLabel="Включить поиск рядом" onPress={async()=>set({useLocation:await ask()})} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:44}}><Navigation2 size={15} color={c.accent}/><T v="caption">{width<360?'Рядом':'Рядом со мной'}</T></Pressable>:<T v="caption" color={c.muted}>{geo.status==='loading'?'Ищем…':Math.max(0,list.length-1)}</T>}
   </View>}
   {!catalog?<T color={c.muted}>Загружаем музеи…</T>:!list.length?<EmptyState icon={Search} title="Нет музеев в этой категории" text="Попробуйте другой фильтр."/>:<View style={{flexDirection:'row',flexWrap:'wrap',marginHorizontal:-6}}>{list.slice(1).map(m=>card(m))}</View>}

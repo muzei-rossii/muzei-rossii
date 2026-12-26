@@ -27,8 +27,8 @@ export default function Exhibitions() {
   <Edition title="Выставки" kind="show" detail=""/>
   <View style={{marginTop:14}}><Chips items={filters} value={filter} onChange={setFilter}/></View>
   {!catalog||(museum?.connected&&loading&&!pack&&!list.length)?<T color={c.muted}>Загрузка…</T>:visible.length===0?<EmptyState icon={Frame} action={!list.length&&museum?.connected?'Открыть экспонаты':!list.length&&!museumId?'К музеям':undefined} onAction={()=>router.push(museumId?'/gallery/'+museumId:'/home')} title={list.length?'Нет выставок в этом разделе':'Пока нет данных о выставках'} text={list.length?'Выберите другой раздел.':museumId?'Музей ещё не предоставил сведения об экспозициях и выставках.':'Данные появятся, когда музеи добавят сведения о выставках.'}/>:visible.map(x=>
-   <Pressable accessibilityRole="button" key={x.museum.id+'/'+x.id} onPress={()=>router.push(`/exhibition/${x.museum.id}/${x.id}`)} style={{flexDirection:'row',gap:12,alignItems:'center',paddingVertical:14,borderBottomWidth:StyleSheet.hairlineWidth*2,borderBottomColor:c.line}}>
-    <Thumb museumId={x.museum.id} photo={x.cover} w={72} h={90} label="АФИША"/>
+   <Pressable accessibilityRole="button" key={x.museum.id+'/'+x.id} onPress={()=>router.push(`/exhibition/${x.museum.id}/${x.id}`)} style={{flexDirection:'row',gap:12,alignItems:'center',paddingVertical:20,borderBottomWidth:StyleSheet.hairlineWidth*2,borderBottomColor:c.line}}>
+    <Thumb museumId={x.museum.id} photo={x.cover} w={100} h={136} label="АФИША"/>
     <View style={{flex:1,gap:4}}>
      <T v="caption" color={c.muted}>{exhibitionLabels[exhibitionStatus(x)]}</T>
      <T v="h3">{x.title}</T>

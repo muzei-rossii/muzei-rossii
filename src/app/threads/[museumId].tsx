@@ -1,3 +1,5 @@
+import {Reveal} from '@/components/reveal';
+import {ScrollView} from 'react-native';
 import {PackUnavailable} from '@/components/pack-unavailable';
 import {Edition,Artifact} from '@/components/edition';
 import { TopScroll } from '@/components/top-scroll';
@@ -71,14 +73,29 @@ export default function Threads() {
    </>}
   </> : thread ? <>
    <View style={{backgroundColor:c.surface,borderRadius:24,padding:20,gap:7,borderLeftWidth:3,borderLeftColor:'#FFD052'}}><T v="caption" color={c.gold}>{thread.finished?'Нить завершена':'Ваш интерес'}</T><T v="name">{thread.interest}</T><T v="small" color={c.muted}>Просмотрено: {history.length}</T></View>
+   {(history.length>0||next)&&<Reveal key={thread.updated}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingVertical:6}} ref={el=>{if(el)requestAnimationFrame(()=>el.scrollToEnd({animated:false}))}}>
+     {[...history.map(step=>objects.find(e=>e.id===step.id)),...(!thread.finished&&next?[next.exhibit]:[])].map((obj,i)=>obj&&<Pressable key={obj.id} accessibilityRole="button" onPress={()=>router.push(`/exhibit/${museumId}/${obj.id}?thread=1`)} style={{width:126,alignItems:'center',gap:6}}>
+      <View style={{borderRadius:19,borderWidth:2,padding:2,borderColor:i===history.length?'#FFCA40':c.line}}>
+       {obj.photos.length?<Thumb museumId={museumId} photo={obj.photos[0]} size={76}/>:<Artifact small id={obj.id}/>}
+      </View>
+      <View style={{height:14,width:'100%',justifyContent:'center',alignItems:'center'}}>
+       <View style={{position:'absolute',height:2,left:i===0?'50%':0,right:i===history.length||((!next||thread.finished)&&i===history.length-1)?'50%':0,backgroundColor:c.gold}}/>
+       <View style={{width:13,height:13,borderRadius:7,backgroundColor:i===history.length?c.bg:c.gold,borderWidth:2,borderColor:c.gold}}/>
+      </View>
+      <T v="caption" color={c.gold}>{i===history.length?'Далее':String(i+1).padStart(2,'0')}</T>
+      <T v="small" numberOfLines={2} style={{textAlign:'center',paddingHorizontal:6}}>{obj.title}</T>
+     </Pressable>)}
+    </ScrollView>
+   </Reveal>}
    {!thread.finished&&<>
    <T v="h3">Следующий предмет</T>
-   {next?<Card style={{gap:12}}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}>{next.exhibit.photos.length>0?<Thumb museumId={museumId} photo={next.exhibit.photos[0]} size={78}/>:<Artifact small id={next.exhibit.id}/>}<View style={{flex:1,gap:4}}><T v="caption" color={c.gold}>{next.exhibit.hall?pack.halls.find(h=>h.id===next.exhibit.hall)?.title:'Связанный предмет'}</T><T v="name">{next.exhibit.title}</T></View></View>
+   {next?<Reveal key={next.exhibit.id}><Card style={{gap:12}}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}>{next.exhibit.photos.length>0?<Thumb museumId={museumId} photo={next.exhibit.photos[0]} size={78}/>:<Artifact small id={next.exhibit.id}/>}<View style={{flex:1,gap:4}}><T v="caption" color={c.gold}>{next.exhibit.hall?pack.halls.find(h=>h.id===next.exhibit.hall)?.title:'Связанный предмет'}</T><T v="name">{next.exhibit.title}</T></View></View>
    <T color={c.text2}>{next.reason}</T>
 
    <Btn title="Открыть описание" icon={ArrowRight} kind="dark" onPress={()=>router.push(`/exhibit/${museumId}/${next.exhibit.id}?thread=1`)}/>
    <Btn title="Просмотрено, дальше" kind="thread" icon={Check} onPress={()=>{markSeen(museumId+'/'+next.exhibit.id);save(visit(thread,next));}}/>
-   <Pressable accessibilityRole="button" onPress={()=>save(skip(thread,next.exhibit.id))} style={{minHeight:44,alignItems:'center',justifyContent:'center'}}><T v="strong" color={c.muted}>Пропустить предмет</T></Pressable></Card>:<T color={c.text2}>По этой теме больше нет непросмотренных предметов в пилотном каталоге. Выберите другую тему или завершите нить.</T>}
+   <Pressable accessibilityRole="button" onPress={()=>save(skip(thread,next.exhibit.id))} style={{minHeight:44,alignItems:'center',justifyContent:'center'}}><T v="strong" color={c.muted}>Пропустить предмет</T></Pressable></Card></Reveal>:<T color={c.text2}>По этой теме больше нет непросмотренных предметов в пилотном каталоге. Выберите другую тему или завершите нить.</T>}
    {thread.skipped.length>0&&<Btn title={`Вернуть пропущенные · ${thread.skipped.length}`} kind="dark" onPress={()=>save({...thread,skipped:[],updated:Date.now()})}/>}
    <Btn title="Сменить тему"  kind="dark" onPress={()=>{setFresh(false);setChoosing(true);setFeedback('');setQuery('');}}/>
    <Btn title="Завершить нить" kind="dark" onPress={()=>{const done=()=>{save(finish(thread));addStamp(museumId,'thread','Нить · '+thread.interest,false,String(thread.updated));};if(Platform.OS==='web'){if(globalThis.confirm('Завершить нить? Пройденные предметы сохранятся в истории.'))done();}else Alert.alert('Завершить нить?','Пройденные предметы сохранятся в истории.',[{text:'Продолжить',style:'cancel'},{text:'Завершить',onPress:done}]);}}/></>}

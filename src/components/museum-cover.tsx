@@ -32,7 +32,7 @@ export function MuseumCover({ id, photo, height = 190, large = false, compactCre
       {!available&&<Poster id={id}/>}
       {available && <Image source={imageSource} style={{ width:'100%', height:'100%' }} contentFit="cover" transition={250} onError={() => setFailed(uri)} />}
       {onPress && <Pressable accessibilityRole="button" accessibilityLabel="Открыть музей" onPress={onPress} style={{position:'absolute',top:0,bottom:0,left:0,right:0}}/>}
-      {available && !official && cover && !compactCredit && <Pressable accessibilityLabel={`Источник фотографии: ${cover.author}, ${cover.license}`} onPress={() => Linking.openURL(cover.page).catch(() => {})} style={{ position:'absolute', bottom: 6, right: 8, maxWidth: '90%', backgroundColor: '#000B', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 3 }}>
+      {available && !official && cover && !compactCredit && <Pressable accessibilityLabel={`Источник фотографии: ${cover.author}, ${cover.license}`} onPress={() => Linking.openURL(cover.page).catch(() => {})} style={{ position:'absolute', zIndex:3, bottom: 6, right: 8, maxWidth: '90%', backgroundColor: '#000B', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 3 }}>
         <T color="#FFF" v="caption" style={{ fontSize: 10, lineHeight: 14 }}>{[cover.label, cover.author, cover.license].filter(Boolean).join(' · ')}</T>
       </Pressable>}
     </View>

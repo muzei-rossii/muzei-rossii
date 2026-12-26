@@ -1,3 +1,4 @@
+import {MuseumCover} from './museum-cover';
 import React,{useState} from 'react';
 import {View,TextInput,Pressable} from 'react-native';
 import { Award, MapPin, Stamp, History, BookOpen } from 'lucide-react-native';
@@ -17,14 +18,20 @@ export function PassportPanel({section}:{section:"overview"|"history"|"awards"})
  const legacy=state.stamps.filter(x=>!state.journal.some(j=>j.mid===x&&j.kind==='visit'));
  return <View style={{gap:12,marginTop:16}}>
   <Card style={{gap:12}}>
-   {section==='overview'&&<T v="small" color={c.muted}>Личная коллекция посещений · хранится на этом устройстве</T>}
+   {section==='overview'&&<T v="small" color={c.muted}>Билеты на память · сохраняются на этом устройстве</T>}
    {section==='awards'&&<T v="h3">Статистика</T>}
    {<Chips<Period> items={[{id:'month',title:'Месяц'},{id:'year',title:'Год'},{id:'all',title:'Всё время'}]} value={period} onChange={choose}/>}
    {section==='awards'&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['Музеи',s.museums],['Посещения',s.visits],['Города',s.cities],['Экспонаты',s.exhibits],['Выставки',s.exhibitions],['Экскурсии',s.tours],['Нити',s.threads],['Подтверждено',s.verified]].map(([label,n])=><View key={String(label)} style={{width:'30%',flexGrow:1,padding:12,backgroundColor:c.surface2,borderRadius:14}}><T v="name">{n}</T><T v="caption" color={c.muted}>{label}</T></View>)}</View>}
    {section==='overview'&&<>
     <Row icon={MapPin} title="Карта посещений" sub="Музеи с личной отметкой" onPress={()=>router.push('/map?passport=1')} last/>
     {s.mids.length===0&&<T color={c.muted}>Отметьте первый визит в карточке музея. Подтверждение кодом музея пока не подключено в публичной тестовой версии.</T>}
-    {s.mids.map(mid=><View key={mid} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:10,borderTopWidth:1,borderColor:c.line}}><View style={{width:67,height:67,borderRadius:34,borderWidth:2,borderColor:c.accent,justifyContent:'center',alignItems:'center'}}><Stamp color={c.accent} size={25}/><T v="caption" color={c.accent}>{(list.find(m=>m.id===mid)?.stamp||mid.slice(0,8)).slice(0,12).toUpperCase()}</T></View><View style={{flex:1}}><T v="strong">{title(mid)}</T><T v="small" color={c.muted}>{journal.some(j=>j.mid===mid&&j.verified)?'Подтверждённый штамп':'Личная отметка'}</T><TextInput value={state.notes[mid]??''} onChangeText={v=>set({notes:{...state.notes,[mid]:v.slice(0,1500)}})} placeholder="Моя заметка" placeholderTextColor={c.muted} multiline style={{color:c.text,borderColor:c.line,borderBottomWidth:1,padding:8,marginTop:4}}/></View></View>)}
+    {s.mids.map(mid=><View key={mid} style={{borderWidth:1,borderColor:c.line,borderRadius:16,overflow:'hidden'}}>
+    <MuseumCover id={mid} height={118}/>
+    <View style={{padding:12,gap:5,backgroundColor:c.surface2}}>
+     <T v="caption" color={c.muted}>БИЛЕТ НА ПАМЯТЬ · НЕ ДЛЯ ВХОДА</T>
+     <T v="strong">{journal.filter(j=>j.mid===mid&&j.kind==='visit').map(j=>j.date).join(' · ')}</T>
+    </View>
+    <View style={{borderTopWidth:1,borderStyle:'dashed',borderColor:c.muted,flexDirection:'row',alignItems:'center',gap:12,padding:12}}> <View style={{transform:[{rotate:"-9deg"}],width:72,height:72,borderRadius:36,borderWidth:2,borderColor:c.accent,justifyContent:'center',alignItems:'center'}}><Stamp color={c.accent} size={25}/><T v="caption" color={c.accent}>{(list.find(m=>m.id===mid)?.stamp||mid.slice(0,8)).slice(0,7).toUpperCase()}</T></View><View style={{flex:1}}><T v="strong">{title(mid)}</T><T v="small" color={c.muted}>{journal.some(j=>j.mid===mid&&j.verified)?'Подтверждённый штамп':'Личная отметка'}</T><TextInput value={state.notes[mid]??''} onChangeText={v=>set({notes:{...state.notes,[mid]:v.slice(0,1500)}})} placeholder="Моя заметка" placeholderTextColor={c.muted} multiline style={{color:c.text,borderColor:c.line,borderBottomWidth:1,padding:8,marginTop:4}}/></View></View></View>)}
     {legacy.length>0&&<T v="small" color={c.muted}>Старые цифровые отметки: {legacy.map(title).join(', ')}. Не считаются посещениями без личной отметки.</T>}
    </>}
    {section==='history'&&<>{journal.length===0&&<T color={c.muted}>Нет записей за этот период.</T>}{journal.map((j,i)=><Row key={i} icon={History} title={j.title} sub={title(j.mid)+' · '+j.date+(j.kind==='visit'?(j.verified?' · подтверждено':' · личная отметка'):' · цифровая активность')} onPress={()=>router.push('/museum/'+j.mid)} last={i===journal.length-1}/>)}</>}

@@ -1,3 +1,4 @@
+import {Reveal} from '@/components/reveal';
 import { Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold } from '@expo-google-fonts/onest';
 import { Unbounded_600SemiBold } from '@expo-google-fonts/unbounded';
 import { useFonts } from 'expo-font';
@@ -43,7 +44,7 @@ function Root() {
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
         <Stack.Screen name="exhibit/[museumId]/[id]" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
-      {launch && <LaunchScreen/>}
+      {launch && <Reveal style={{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:'#08090B'}} zoom><LaunchScreen/></Reveal>}
     </View>
   );
 }

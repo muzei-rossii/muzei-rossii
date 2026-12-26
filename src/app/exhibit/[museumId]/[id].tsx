@@ -1,3 +1,4 @@
+import {Reveal} from '@/components/reveal';
 import {recommendations,visit} from '@/lib/thread';
 import {Edition,Artifact} from '@/components/edition';
 import { TopScroll } from '@/components/top-scroll';
@@ -119,13 +120,13 @@ export default function ExhibitScreen() {
           <View style={{flex:1,minWidth:0,gap:3}}>
             <T v="caption" color={c.muted} numberOfLines={1}>{tour?tour.title:inThread?'Нити истории':pack.museum.name}</T>
             <T v="strong" numberOfLines={1}>{tour?`Остановка ${index+1} из ${tour.stops.length}`:inThread?'Связанный предмет':'Экспонат'}</T>
-            {tour&&<View style={{height:3,borderRadius:2,backgroundColor:c.line}}><View style={{height:3,borderRadius:2,backgroundColor:c.accent,width:`${(index+1)/tour.stops.length*100}%`}}/></View>}
+            {tour&&<View style={{flexDirection:'row',gap:tour.stops.length>28?0:3}}>{tour.stops.map((stop,n)=><View key={n} style={{flex:1,height:4,borderRadius:2,backgroundColor:n<=index?c.accent:c.line}}/>)}</View>}
           </View>
           {tour?<IconBtn icon={ListIcon} label="Список остановок" onPress={()=>router.replace(`/stops/${museumId}/${tour.id}?i=${index}`)}/>:<FavoriteButton selected={fav} onPress={favorite}/>}
         </View>
       </View>
       <TopScroll key={key} contentContainerStyle={{paddingBottom:30,width:'100%',maxWidth:700,alignSelf:'center'}} showsVerticalScrollIndicator={false}>
-        {e.photos.length?<Photos museumId={museumId} photos={e.photos} />:<Artifact id={id}/>}
+        <Reveal key={id} zoom>{e.photos.length?<Photos museumId={museumId} photos={e.photos} />:<Artifact id={id}/>}</Reveal>
         <View style={{ paddingHorizontal: 20, paddingTop: 18 }}>
           <T v="caption" color={c.muted} style={{ fontSize: 14 }}>
             {exhibitMeta(pack, e)}
@@ -186,15 +187,15 @@ export default function ExhibitScreen() {
               <View style={{width:38,height:23,borderRadius:13,backgroundColor:auto?c.accent:c.line,padding:3,justifyContent:'center',alignItems:auto?'flex-end':'flex-start'}}><View style={{width:17,height:17,borderRadius:9,backgroundColor:auto?c.onAccent:c.muted}}/></View>
             </Pressable>}
           </View>
-          <View accessibilityRole="progressbar" accessibilityLabel="Прогресс аудиорассказа" accessibilityValue={{min:0,max:100,now:Math.round((isCurrent?player.progress:0)*100)}} style={{height:4,borderRadius:2,backgroundColor:c.line}}>
-            <View style={{height:4,borderRadius:2,backgroundColor:c.accent,width:`${(isCurrent?player.progress:0)*100}%`}}/>
+          <View accessibilityRole="progressbar" accessibilityLabel="Прогресс аудиорассказа" accessibilityValue={{min:0,max:100,now:Math.round((isCurrent?player.progress:0)*100)}} style={{height:5,borderRadius:3,backgroundColor:c.line}}>
+            <View style={{height:5,borderRadius:3,backgroundColor:c.accent,width:`${(isCurrent?player.progress:0)*100}%`}}/>
           </View>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,minHeight:54}}>
             <Pressable accessibilityRole="button" accessibilityLabel="Скорость речи" onPress={()=>player.setRate(RATES[(RATES.indexOf(player.rate)+1)%RATES.length])} style={{width:48,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:12,backgroundColor:c.surface2}}>
               <T v="strong">{String(player.rate).replace('.',',')}×</T>
             </Pressable>
             <View style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:width<360?5:12}}>
-              {[-10,0,10].map(delta=>delta===0?<Pressable key={delta} accessibilityRole="button" accessibilityLabel={playing?'Пауза':'Слушать рассказ'} onPress={()=>isCurrent?player.toggle():play()} style={{width:54,height:54,borderRadius:27,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>
+              {[-10,0,10].map(delta=>delta===0?<Pressable key={delta} accessibilityRole="button" accessibilityLabel={playing?'Пауза':'Слушать рассказ'} onPress={()=>isCurrent?player.toggle():play()} style={{width:58,height:58,borderRadius:29,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>
                 {playing?<Pause size={23} color={c.onAccent} fill={c.onAccent}/>:<Play size={23} color={c.onAccent} fill={c.onAccent}/>}
               </Pressable>:<Pressable key={delta} accessibilityRole="button" accessibilityLabel={delta<0?'Назад на 10 секунд':'Вперёд на 10 секунд'} accessibilityState={{disabled:!canSeek}} disabled={!canSeek} onPress={()=>player.seek(delta)} style={{width:width<360?44:48,minHeight:48,alignItems:'center',justifyContent:'center',opacity:canSeek?1:.4}}>
                 {delta<0?<RotateCcw color={c.text} size={19}/>:<RotateCw color={c.text} size={19}/>}<T v="caption" color={c.muted}>10 с</T>
@@ -219,7 +220,7 @@ function Photos({ museumId, photos }: { museumId: string; photos: Photo[] }) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const w = Math.min(width, 700);
-  const H = photos.length ? Math.min(380,w) : 110;
+  const H = photos.length ? Math.min(470,w*1.08) : 110;
   const [page, setPage] = useState(0);
   if (!photos.length)
     return (

@@ -11,10 +11,10 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  for(const [width,height,colorScheme] of [[320,680,'light'],[390,844,'dark'],[768,1024,'light'],[1366,800,'light']]){
  const p=await browser.newPage({viewport:{width,height},colorScheme});
  p.setDefaultTimeout(5000);
- await p.addInitScript(theme=>{if(window===window.top){const key='test-museum/state/v2';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),theme}))}},colorScheme);
+ await p.addInitScript(theme=>{if(window===window.top){const key='test-museum/state/v2';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),theme,...(location.pathname==='/collection/passport'?{journal:[{mid:'tv',kind:'visit',title:'Посещение',date:'26.12.2026'}]}:{})}))}},colorScheme);
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- for(const route of ['welcome','home','museum/tv','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','cabinet/']){
+ for(const route of ['welcome','home','museum/tv','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','collection/passport','cabinet/']){
  await p.goto('http://127.0.0.1:8787/'+route,{waitUntil:'domcontentloaded'});
  if(route==='cabinet/'){
  await p.fill('#f-login','admin');
@@ -27,6 +27,13 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.evaluate(()=>document.fonts.ready);
  const name=width+'-'+route.split('?')[0].replaceAll('/','-');
  await p.screenshot({path:'screens/'+name+'.png'});
+ if(route==='threads/tv'){
+  await p.getByText('Выбрать тему',{exact:true}).first().click();
+  await p.getByText('Как устроена техника',{exact:true}).first().click();
+  await p.getByText('Просмотрено, дальше',{exact:true}).first().click();
+  await p.waitForTimeout(600);
+  await p.screenshot({path:'screens/'+width+'-path.png'});
+ }
  if(route.startsWith('exhibit/')){
   const toggle=p.getByRole('switch',{name:'Автопереход'});
   const before=await toggle.getAttribute('aria-checked');

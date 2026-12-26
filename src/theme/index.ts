@@ -23,8 +23,8 @@ export type Palette = {
 };
 
 export const dark: Palette = {
-  bg: '#0C0D10',
-  surface: '#18191F',
+  bg: '#08090B',
+  surface: '#141519',
   surface2: '#272931',
   text: '#FFFFFF',
   text2: '#E1E1E4',
@@ -32,7 +32,7 @@ export const dark: Palette = {
   line: '#32343E',
   photo: '#28282C',
   photoText: '#BDBFCB',
-  accent: '#D70D39',
+  accent: '#CB0934',
   onAccent: '#FFFFFF',
   inverse: '#FFFFFF',
   onInverse: '#000000',
@@ -42,16 +42,16 @@ export const dark: Palette = {
 };
 
 export const light: Palette = {
-  bg: '#F3F4F7',
+  bg: '#FFFFFF',
   surface: '#FFFFFF',
-  surface2: '#E8EAEE',
+  surface2: '#F2F2F4',
   text: '#191919',
   text2: '#2B2B2B',
   muted: '#5C5C5C',
   line: '#DDE0E5',
   photo: '#E6E6E6',
   photoText: '#6B6B6B',
-  accent: '#D70D39',
+  accent: '#CB0934',
   onAccent: '#FFFFFF',
   inverse: '#000000',
   onInverse: '#FFFFFF',
@@ -68,6 +68,6 @@ export const fonts = {
   bold: 'Onest_700Bold',
 };
 
-export const radius = { s: 8, m: 14, l: 19, xl: 24, pill: 999 };
+export const radius = { s: 8, m: 12, l: 15, xl: 18, pill: 999 };
 
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 28 };

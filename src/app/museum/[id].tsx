@@ -1,3 +1,5 @@
+import {Reveal} from '@/components/reveal';
+import {LinearGradient} from 'expo-linear-gradient';
 import { TopScroll } from '@/components/top-scroll';
 import * as Network from 'expo-network';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -65,10 +67,15 @@ export default function MuseumScreen() {
   const offline = source === 'offline';
   const updateAvailable = offline && !!pack && (entry?.packVersion ?? 0) > pack.version;
 
-  const heroHeight=width>=700?335:Math.min(295,width*.64);
+  const heroHeight=width>=700?382:Math.min(390,width*.84);
   const hero = (
-    <View style={{ height: heroHeight, backgroundColor: c.photo }}>
-      <MuseumCover id={id} photo={pack?.museum.cover} height={heroHeight} large />
+    <View style={{ height: heroHeight, overflow:"hidden", backgroundColor: c.photo }}>
+      <Reveal zoom><MuseumCover id={id} photo={pack?.museum.cover} height={heroHeight} large /></Reveal>
+      <View pointerEvents="none" style={{position:'absolute',left:0,right:0,bottom:0,top:0}}>
+       <LinearGradient colors={['#00000000','#00000022','#000000DB']} style={{flex:1,justifyContent:'flex-end',paddingHorizontal:20,paddingBottom:36}}>
+        <T v="name" color="#FFFFFF" style={{fontSize:width>=700?44:name.length>35?24:32,lineHeight:width>=700?49:name.length>35?28:36,letterSpacing:-1}}>{name}</T>
+       </LinearGradient>
+      </View>
 
     </View>
   );
@@ -89,9 +96,7 @@ export default function MuseumScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <ScrollViewWithHero hero={hero}>
-          <T v="name" style={{ fontSize: 25,lineHeight:31 }}>
-            {entry.name}
-          </T>
+          
           <MuseumAddress address={entry.address} detail={entry.dist!=null?formatDistance(entry.dist):undefined} onRoute={()=>openRoute(entry.lat,entry.lon)}/>
           {entry.about ? (
             <T v="body" color={c.text2} style={{ marginTop: 12 }}>
@@ -112,7 +117,7 @@ export default function MuseumScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <ScrollViewWithHero hero={hero}>
-          <T v="name">{name}</T>
+          
           <EmptyState icon={WifiOff} title="Нет интернета" text="Этот музей ещё не открывали на телефоне. Он загрузится, когда появится связь." action="Попробовать снова" onAction={reload} />
         </ScrollViewWithHero>
         {actions}
@@ -177,11 +182,11 @@ export default function MuseumScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollViewWithHero hero={hero}>
-        <T v="name" style={{ fontSize: 28, lineHeight:34,letterSpacing:-.5, marginTop: 3 }}>{m.name}</T>
+        
         <MuseumAddress address={m.address} detail={statusLine} onRoute={()=>openRoute(m.lat,m.lon)}/>
         {progress && progTour && progTour.stops[progress.index] && <Card style={{marginTop:8,flexDirection:'row',gap:10,alignItems:'center'}} onPress={()=>router.push(`/exhibit/${id}/${progTour.stops[progress.index]}?tour=${progTour.id}&i=${progress.index}`)}><View style={{flex:1}}><T v="caption" color={c.muted}>Продолжить экскурсию</T><T v="strong">{progTour.title} · {progress.index+1} из {progTour.stops.length}</T></View><ChevronRight color={c.text}/></Card>}
         <View style={{flexDirection:width<360||state.largeText?'column':'row',alignItems:'stretch',gap:10,marginTop:12}}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Экскурсии" onPress={()=>router.push(`/tours/${id}`)} style={({pressed})=>({flex:1,minHeight:148,padding:18,borderRadius:24,backgroundColor:c.accent,justifyContent:'space-between',gap:14,opacity:pressed?.8:1})}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Экскурсии" onPress={()=>router.push(`/tours/${id}`)} style={({pressed})=>({flex:1,minHeight:148,padding:18,borderRadius:18,backgroundColor:c.accent,justifyContent:'space-between',gap:14,opacity:pressed?.8:1})}>
              <Headphones size={27} color="#FFFFFF" strokeWidth={1.8}/><View style={{gap:4}}><T v="name" color="#FFFFFF" style={{fontSize:21,lineHeight:26}}>Экскурсии</T><T v="small" color="#FFFFFF">{audioguides(pack.tours.length)}</T></View>
           </Pressable>
           {pack.exhibits.some(isThreadObject)&&<ThreadFeature tile resume={hasActiveThread(pack,state.threads[id])} onPress={()=>router.push(`/threads/${id}`)}/>}
@@ -236,7 +241,7 @@ function ScrollViewWithHero({ hero, children }: { hero: React.ReactNode; childre
   return (
     <TopScroll contentContainerStyle={{ paddingBottom: 32, width:'100%', maxWidth:900, alignSelf:'center' }} showsVerticalScrollIndicator={false}>
       {hero}
-      <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>{children}</View>
+      <View style={{ paddingHorizontal: 20, paddingTop: 4 }}>{children}</View>
     </TopScroll>
   );
 }
