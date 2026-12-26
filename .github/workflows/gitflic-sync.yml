@@ -19,13 +19,12 @@ jobs:
       - name: Sync branches without force
         env:
           GITFLIC_TOKEN: ${{ secrets.GITFLIC_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "$GITFLIC_TOKEN"
-          git -c http.extraHeader="AUTHORIZATION: bearer $GH_TOKEN" fetch origin refs/heads/main:refs/remotes/origin/main refs/heads/development:refs/remotes/origin/development
-          unset GH_TOKEN
+          git show-ref --verify refs/remotes/origin/main
+          git show-ref --verify refs/remotes/origin/development
           helper="$(mktemp)"
           trap 'rm -f "$helper"' EXIT
           printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) printf "%s\\n" "id5520587";; *Password*) printf "%s\\n" "$GITFLIC_TOKEN";; esac' > "$helper"
