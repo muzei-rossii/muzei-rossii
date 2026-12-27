@@ -21,21 +21,29 @@ function Root() {
   const c = useColors();
   const isDark = useIsDark();
   const [launch,setLaunch] = useState(true);
+  const [fontTimeout, setFontTimeout] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setFontTimeout(true), 3500);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!launch && typeof document !== 'undefined') document.documentElement.dataset.museumReady = '1';
+  }, [launch]);
   const [fontsLoaded,fontError] = useFonts({ Unbounded_600SemiBold, Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold });
 
   useEffect(() => {
-    if ((fontsLoaded || fontError) && ready) {
+    if ((fontsLoaded || fontError || fontTimeout) && ready) {
       SplashScreen.hideAsync().catch(() => {});
       const timer=setTimeout(()=>setLaunch(false),480);
       return ()=>clearTimeout(timer);
     }
-  }, [fontsLoaded, fontError, ready]);
+  }, [fontsLoaded, fontError, ready, fontTimeout]);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(c.bg).catch(() => {});
   }, [c.bg]);
 
-  if ((!fontsLoaded && !fontError) || !ready) return <View style={{flex:1}}><LaunchScreen/></View>;
+  if ((!fontsLoaded && !fontError && !fontTimeout) || !ready) return <View style={{flex:1}}><LaunchScreen/></View>;
 
   return (
     <View style={{flex:1}}>

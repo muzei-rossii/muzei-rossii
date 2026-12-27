@@ -19,6 +19,12 @@ import { usePlayer } from '@/lib/player';
 import { useColors, useStore } from '@/lib/store';
 import { fonts, radius } from '@/theme';
 
+const familyTasks:Record<string,string>={
+ '105':'Представьте, что экран стал размером с открытку. Как всей семье увидеть изображение? Найдите подсказку в рассказе про линзу.',
+ '106':'Придумайте название семейной передачи. Кто из вас станет ведущим, а кто будет гостем?',
+ '108':'Выберите три предмета разных цветов. Какие из них было бы трудно различить на чёрно-белом экране?',
+ '112':'Один из вас режиссёр, другой оператор. Покажите руками общий план и крупный план. Когда стоит переключить камеру?',
+};
 const RATES = [0.75, 1, 1.25, 1.5, 2];
 const clock=(s:number)=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 
@@ -41,7 +47,8 @@ export default function ExhibitScreen() {
   const nextId = tour ? tour.stops[index + 1] : undefined;
   const next = pack && nextId ? exhibitById(pack, nextId) : undefined;
   const key = `${museumId}/${id}`;
-  const text = e ? exhibitText(e, state.level) : '';
+  const level = tour?.kids ? 'kid' : state.level;
+  const text = e ? exhibitText(e, level) : '';
   const isCurrent = player.track?.key === key && player.track.text===e?.title+". "+text;
 
   // Отмечаем, где человек, и заранее грузим фото следующих остановок
@@ -147,13 +154,13 @@ export default function ExhibitScreen() {
             </Pressable>
           )}
           </View>
-          {state.level === 'kid' && e.question ? (
+          {level === 'kid' && e.question ? (
             <View style={{ marginTop: 16, padding: 14, borderRadius: radius.l, backgroundColor: c.surface }}>
               <T v="caption" color={c.muted}>
-                Вопрос
+                {tour?.kids ? 'Семейное задание' : 'Вопрос'}
               </T>
               <T v="body" style={{ marginTop: 4 }}>
-                {e.question}
+                {tour?.kids && museumId==='tv' ? familyTasks[id] || e.question : e.question}
               </T>
             </View>
           ) : null}

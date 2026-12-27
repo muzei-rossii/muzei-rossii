@@ -35,6 +35,7 @@ export default function Stops() {
           <Btn title={isPreview?"Начать экскурсию":"Вернуться к экскурсии"} onPress={start}/>
         </View>
       }>
+      {tour.kids && <T color={c.muted}>Семейный маршрут · детский рассказ и задания на остановках</T>}
       <T v="name" style={{marginTop:8}}>{tour.title}</T>
       <View style={{padding:18,backgroundColor:c.surface,borderRadius:22,borderWidth:1,borderColor:c.line,marginTop:14,gap:12}}><T v="body" color={c.text2}>
         {isPreview?`${tour.stops.length} остановок · около ${tour.minutes} мин`:`Текущая остановка ${cur+1} из ${tour.stops.length} · осталось около ${tourMinutesLeft(tour,cur)} мин`}

@@ -1,6 +1,6 @@
 {
   "name": "muzei-rossii",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/onest": "^0.4.2",
@@ -53,7 +53,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "web": "expo start --web",
-    "build:web": "node scripts/map-assets.cjs && expo export --platform web --output-dir dist",
+    "build:web": "node scripts/map-assets.cjs && expo export --clear --platform web --output-dir dist",
     "typecheck": "node scripts/map-assets.cjs && tsc --noEmit",
     "content": "node --experimental-strip-types scripts/content.js",
     "test": "node --experimental-strip-types --test tests/*.test.cjs",

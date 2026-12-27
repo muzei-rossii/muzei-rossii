@@ -11,7 +11,7 @@ import { dark, light, Palette } from '@/theme';
 // Гостевой режим: всё хранится только на телефоне, без сервера.
 // Когда появятся аккаунты, эти данные можно перенести в профиль.
 
-export type Progress = { tourId: string; index: number; title: string; updated: number };
+export type Progress = { tourId: string; index: number; title: string; started?:number; updated: number };
 export type Download = { version: number; bytes: number; date: string };
 export type Favorite = { key: string; title: string; museumId: string; exhibitId?: string };
 
@@ -27,6 +27,7 @@ export type State = {
   audioPlace?:{file:string,seconds:number};
   wifiOnly: boolean;
   shareStatistics:boolean;
+  ratings: Record<string,{rating:number;reason:string}>;
   lastMuseum?: string; // для камеры: в каком музее вводить номер
   progress: Record<string, Progress>; // museumId -> где остановился
   plans: string[];
@@ -50,7 +51,7 @@ const DEFAULT: State = {
   speechRate: 1,
   autoAdvance: false,
   wifiOnly: true,
-  shareStatistics:false,
+  shareStatistics:false, ratings:{},
   progress: {},
   plans: [],
   favorites: [],
@@ -93,6 +94,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const id='ev-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
       void fetch(root+'/api/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,mid,kind,item})}).catch(()=>{});
     };
+    for(const entry of state.journal){
+      if(entry.kind!=='tour'||prev.journal.includes(entry))continue;
+      const progress=prev.progress[entry.mid];
+      if(progress?.started && progress.tourId===entry.id && Date.now()-progress.updated<1800000){
+        const minutes=Math.round((Date.now()-progress.started)/60000);
+        if(minutes>0 && minutes<=360)emit(entry.mid,'duration',String(minutes));
+      }
+    }
     state.seen.filter(k=>!prev.seen.includes(k)).forEach(k=>{const [mid,item]=k.split('/');if(mid&&item)emit(mid,'exhibit',item)});
     state.journal.filter(j=>j.kind!=='visit'&&!prev.journal.some(p=>p.mid===j.mid&&p.kind===j.kind&&p.date===j.date&&p.title===j.title)).forEach(j=>emit(j.mid,j.kind,j.id||j.title));
   },[state,ready,backendReady]);
@@ -116,7 +125,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (museumId: string, p: Omit<Progress, 'updated'> | null) =>
       setState((s) => {
         const progress = { ...s.progress };
-        if (p) progress[museumId] = { ...p, updated: Date.now() };
+        if (p) {
+          const prior=s.progress[museumId],now=Date.now();
+          const started=s.shareStatistics ? (prior?.tourId===p.tourId && now-prior.updated<1800000 ? prior.started??now : now) : undefined;
+          progress[museumId] = { ...p, started, updated: now };
+        }
         else delete progress[museumId];
         return { ...s, progress, lastMuseum: museumId };
       }),
@@ -158,7 +171,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const clearHistory=useCallback(()=>setState(s=>({...s,audioPlace:undefined,progress:{},seen:[],seenDates:{},notes:{},threads:{},journal:[],stamps:[],lastMuseum:undefined})),[]);
+  const clearHistory=useCallback(()=>setState(s=>({...s,audioPlace:undefined,ratings:{},progress:{},seen:[],seenDates:{},notes:{},threads:{},journal:[],stamps:[],lastMuseum:undefined})),[]);
   const resetLocal=useCallback(()=>setState({...DEFAULT,onboarded:true}),[]);
   const value = useMemo(
     () => ({ state, clearHistory, resetLocal, ready, set, saveProgress, markSeen, toggleFavorite, addStamp, setDownload }),

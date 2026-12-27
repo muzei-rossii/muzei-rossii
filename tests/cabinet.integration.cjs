@@ -16,6 +16,18 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  assert.equal((await req('/api/redeem','POST',{mid:'tv',code},'')).status,200);
  assert.equal((await req('/api/redeem','POST',{mid:'tv',code},'')).status,400);
  assert.equal((await req('/api/museum/tv/draft','GET',undefined,'')).status,401);
+ const rating={id:'rating-test',mid:'tv',tour:'family',rating:5,reason:'Удобный маршрут'};
+ for(const value of [0,6,2.5])assert.equal((await req('/api/rating','POST',{...rating,rating:value},'')).status,400);
+ for(let i=0;i<2;i++)assert.equal((await req('/api/rating','POST',rating,'')).status,200);
+ for(const item of ['0','400','-1','17'])assert.equal((await req('/api/event','POST',{mid:'tv',kind:'duration',id:'duration-test',item},'')).status,item==='17'?200:400);
+ const analytics=await (await req('/api/museum/tv/analytics')).json();
+ assert.deepEqual(analytics.scores,[{route:'family',score:5,n:1}]);
+ assert.equal(analytics.minutes.value,17);
+ assert.equal(analytics.reasons[0].reason,rating.reason);
+ const missing=await (await req('/api/museum/tv/draft')).json();
+ missing.pack.exhibits[0].photos.push({src:'media/'+'a'.repeat(32)+'.jpg'});
+ const saved=await (await req('/api/museum/tv/draft','PUT',missing)).json();
+ assert.equal((await req('/api/museum/tv/publish','POST',saved)).status,400);
  const editorPassword=crypto.randomBytes(16).toString('hex');
  assert.equal((await req('/api/museum/tv/staff','POST',{login:'editor',password:editorPassword,role:'editor'})).status,200);
  const ed=await req('/api/login','POST',{login:'editor',password:editorPassword},'');const ec=ed.headers.get('set-cookie').split(';')[0];
@@ -25,7 +37,7 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  assert.equal((await req('/api/request','POST',{contact:'',body:'Тест обращения'},'')).status,200);
  const requests=await (await req('/api/requests')).json();assert.equal(requests.length,1);assert.equal((await req('/api/requests','PATCH',{id:requests[0].id,status:'closed'})).status,200);
  assert.equal((await (await req('/api/requests')).json())[0].status,'closed');
- assert.equal((await (await req('/api/museum/tv/analytics')).json()).totals[0].n,1);
+ assert.equal((await (await req('/api/museum/tv/analytics')).json()).totals.find(t=>t.kind==='visit').n,1);
  assert.equal((await req('/api/museum/demo-second/staff','DELETE',{login:'editor'})).status,403);
  assert.equal((await req('/api/museum/tv/staff','DELETE',{login:'editor'},ec)).status,403);
  assert.equal((await req('/api/museum/tv/staff','DELETE',{login:'editor'})).status,200);
@@ -33,7 +45,7 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  assert.equal((await req('/api/login','POST',{login:'editor',password:editorPassword},'')).status,401);
  for(let i=0;i<5;i++)assert.equal((await req('/api/request','POST',{contact:'',body:'Тест'},'')).status,i===4?429:200);
  const history=await (await req('/api/museum/tv/history')).json();
- const restore={id:history.at(-1).id,revision:revision+1};
+ const restore={id:history.at(-1).id,revision:saved.revision};
  assert.equal((await req('/api/museum/tv/restore','POST',{id:restore.id})).status,409);
  const results=await Promise.all([req('/api/museum/tv/restore','POST',restore),req('/api/museum/tv/draft','PUT',{pack:draft.pack,revision:restore.revision})]);
  assert.deepEqual(results.map(x=>x.status).sort(),[200,409]);
