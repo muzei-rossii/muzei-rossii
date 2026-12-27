@@ -1,3 +1,4 @@
+import { pagesBase } from './web-base';
 import { useStore } from '@/lib/store';
 import voices from '@/data/voice.json';
 import { Platform } from 'react-native';
@@ -107,7 +108,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const found=t.museumId==='tv'&&Object.entries(voices).find(([key,v])=>key.startsWith(t.exhibitId+'-')&&v.text===t.text);
       if(Platform.OS==='web'&&found&&typeof Audio!=='undefined'){
         const [file,v]=found;
-        const a=new Audio('/voice/'+file+'.mp3');
+        const a=new Audio(pagesBase + '/voice/'+file+'.mp3');
         audio.current=a;
         const sid=session.current;
         let saved=state.audioPlace?.file===file?state.audioPlace.seconds:0;
