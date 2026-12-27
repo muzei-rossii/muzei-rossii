@@ -1,9 +1,10 @@
+import { pagesBase } from './web-base';
 import {useEffect,useState} from 'react';
 import {Platform} from 'react-native';
 export function useBackendReady(){
  const [ready,setReady]=useState(false);
  useEffect(()=>{
-  if(Platform.OS!=='web'||typeof window==='undefined')return;
+  if(pagesBase||Platform.OS!=='web'||typeof window==='undefined')return;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3000);
   fetch('/api/status',{credentials:'same-origin',signal:controller.signal,cache:'no-store'}).then(async r=>{
@@ -13,3 +14,4 @@ export function useBackendReady(){
  },[]);
  return ready;
 }
+
