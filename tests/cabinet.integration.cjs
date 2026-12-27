@@ -61,6 +61,27 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  const lead=await req('/api/login','POST',manager);
  assert.equal(lead.status,200);
  assert.equal((await req('/api/museum/tv/staff','POST',{...manager,login:'anotherlead'},lead.headers.get('set-cookie').split(';')[0])).status,403);
+ const analyst={login:'reports',role:'analyst',password:editorPassword};
+ assert.equal((await req('/api/museum/tv/staff','POST',analyst)).status,200);
+ const ac=(await req('/api/login','POST',analyst)).headers.get('set-cookie').split(';')[0];
+ assert.equal((await req('/api/museum/tv/analytics','GET',undefined,ac)).status,200);
+ assert.equal((await req('/api/museum/tv/draft','GET',undefined,ac)).status,403);
+ const file=await req('/api/museum/tv/media','POST',{data:'data:image/png;base64,'+fs.readFileSync('assets/images/icon.png').toString('base64')});
+ assert.equal(file.status,201);
+ const src=(await file.json()).src, url='/content/museums/tv/'+src;
+ assert.equal((await req(url)).status,200);
+ for(const c of ['',ac])assert.equal((await req(url,'GET',undefined,c)).status,404);
+ const publish=async change=>{
+  const d=await (await req('/api/museum/tv/draft')).json();change(d.pack);
+  const updated=await req('/api/museum/tv/draft','PUT',d);assert.equal(updated.status,200);
+  assert.equal((await req('/api/museum/tv/publish','POST',await updated.json())).status,200);
+ };
+ await publish(pack=>{pack.museum.about='Текстовая ссылка '+src});
+ assert.equal((await req(url,'GET',undefined,'')).status,404);
+ await publish(pack=>{pack.exhibits[0].photos.push({src})});
+ assert.equal((await req(url,'GET',undefined,'')).status,200);
+ assert.equal((await req('/api/logout','POST')).status,200);
+ assert.equal((await req('/api/me')).status,401);
  console.log('PASS: draft, conflicts, publish, one-time QR, roles, cross-museum isolation, support, analytics.');
  }finally{child.kill();await new Promise(ok=>child.once('exit',ok));fs.rmSync(temp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

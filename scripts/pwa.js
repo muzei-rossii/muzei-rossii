@@ -29,12 +29,11 @@ const register = `<script>
       setTimeout(()=>location.reload(),3500);
     }else location.reload();
   }
-  window.addEventListener('DOMContentLoaded',()=>{
-    const check=setInterval(()=>{
-      if(document.documentElement.dataset.museumReady){clearInterval(check);recovery?.remove();}
-      else if(performance.now()>12000 && !recovery)recovery=offer('Повторить запуск',refresh);
-    },500);
-  });
+  // A stalled deferred script also stalls DOMContentLoaded.
+  const check=setInterval(()=>{
+    if(document.documentElement.dataset.museumReady){clearInterval(check);recovery?.remove();}
+    else if(document.body && performance.now()>12000 && !recovery)recovery=offer('Повторить запуск',refresh);
+  },500);
   if(!('serviceWorker' in navigator))return;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updating)location.reload()});
   navigator.serviceWorker.register(${JSON.stringify(root+'sw.js')},{updateViaCache:'none'}).then(reg=>{

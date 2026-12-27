@@ -1,3 +1,4 @@
+import {restoreState} from './restore-state';
 import {useBackendReady} from './backend';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -65,6 +66,7 @@ const KEY = 'test-museum/state/v2';
 
 type Ctx = {
   state: State;
+  storageUnavailable: boolean;
   clearHistory: () => void;
   resetLocal: () => void;
   ready: boolean;
@@ -106,17 +108,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     state.journal.filter(j=>j.kind!=='visit'&&!prev.journal.some(p=>p.mid===j.mid&&p.kind===j.kind&&p.date===j.date&&p.title===j.title)).forEach(j=>emit(j.mid,j.kind,j.id||j.title));
   },[state,ready,backendReady]);
 
+  const lastSaved = useRef<State>(DEFAULT);
+  const writable = useRef(false);
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((raw) => {
-        if (raw) setState({ ...DEFAULT, ...JSON.parse(raw) });
-      })
-      .catch(() => {})
-      .finally(() => setReady(true));
+    let active = true;
+    const finish = () => {
+      active = false;
+      clearTimeout(timer);
+      setReady(true);
+    };
+    // A slow or inaccessible store must not leave the splash screen up,
+    // or overwrite an unread profile with the empty defaults.
+    const timer = setTimeout(finish, 4000);
+    Promise.resolve().then(() => AsyncStorage.getItem(KEY)).then(raw => {
+      if (!active) return;
+      const saved = raw == null ? DEFAULT : restoreState(raw, DEFAULT);
+      lastSaved.current = saved;
+      writable.current = true;
+      setState(saved);
+    }).catch(() => {}).finally(() => { if (active) finish(); });
+    return () => { active = false; clearTimeout(timer); };
   }, []);
 
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+    if (!ready || !writable.current || lastSaved.current === state) return;
+    lastSaved.current = state;
+    AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
   }, [state, ready]);
 
   const set = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
@@ -172,9 +189,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const clearHistory=useCallback(()=>setState(s=>({...s,audioPlace:undefined,ratings:{},progress:{},seen:[],seenDates:{},notes:{},threads:{},journal:[],stamps:[],lastMuseum:undefined})),[]);
-  const resetLocal=useCallback(()=>setState({...DEFAULT,onboarded:true}),[]);
+  const resetLocal=useCallback(()=>{writable.current=true;setState({...DEFAULT,onboarded:true});},[]);
   const value = useMemo(
-    () => ({ state, clearHistory, resetLocal, ready, set, saveProgress, markSeen, toggleFavorite, addStamp, setDownload }),
+    () => ({ state, storageUnavailable: ready && !writable.current, clearHistory, resetLocal, ready, set, saveProgress, markSeen, toggleFavorite, addStamp, setDownload }),
     [state, clearHistory, resetLocal, ready, set, saveProgress, markSeen, toggleFavorite, addStamp, setDownload]
   );
 

@@ -16,7 +16,7 @@ import { usePlayer } from '@/lib/player';
 import { State, useColors, useStore } from '@/lib/store';
 export default function Profile() {
   const c=useColors(), insets=useSafeAreaInsets();
-  const {state,set,clearHistory,resetLocal}=useStore(), {source}=useCatalog(), player=usePlayer();
+  const {state,set,clearHistory,resetLocal,storageUnavailable}=useStore(), {source}=useCatalog(), player=usePlayer();
   const backendReady=useBackendReady();
   const [about,setAbout]=useState(false), [privacy,setPrivacy]=useState(false),[manageData,setManageData]=useState(false);
   const confirm=(title:string,action:()=>void)=>Platform.OS==='web'?(globalThis.confirm(title)&&action()):Alert.alert(title,'Действие нельзя отменить.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:action}]);
@@ -24,6 +24,7 @@ export default function Profile() {
   return <TopScroll style={{flex:1,backgroundColor:c.bg}} contentContainerStyle={{paddingTop:insets.top+12,paddingHorizontal:20,paddingBottom:24,width:'100%',maxWidth:720,alignSelf:'center'}}>
     <Edition title="Профиль" kind="profile" detail="Гостевой режим · данные на этом устройстве"/>
 
+    {storageUnavailable && <Card><T v="strong">Временный режим</T><T v="small">Не удалось прочитать профиль. Старые данные не изменены. Перезапустите приложение, чтобы снова открыть их. Новые изменения пока не сохраняются.</T></Card>}
     <Section title="Экскурсии"/>
     <Card style={{gap:10}}>
       <T v="strong">Формат рассказа</T><Segmented<Level> items={LEVELS} value={state.level} onChange={level=>set({level})}/>
@@ -47,7 +48,7 @@ export default function Profile() {
     <Section title="Поддержка"/><Card><Row title="Сообщить об ошибке или задать вопрос" onPress={()=>router.push('/support')} last/></Card>
     <AppUpdate/>
     <Section title="О приложении"/>
-    <Card><Row icon={Info} title="Музеи России" sub={`Версия ${Constants.expoConfig?.version??'0.8.1'} · 27.12.2026`} onPress={()=>setAbout(!about)} last/>
+    <Card><Row icon={Info} title="Музеи России" sub={`Версия ${Constants.expoConfig?.version??'0.8.2'} · 27.12.2026`} onPress={()=>setAbout(!about)} last/>
       {about && <T v="small" color={c.muted}>Данные: {source==='network'?'из интернета':source==='cache'?'сохранённые на устройстве':'встроенные'}{'\n'}Версия сборки: {Constants.expoConfig?.version??'0.6.5'}</T>}
     </Card>
   </TopScroll>;

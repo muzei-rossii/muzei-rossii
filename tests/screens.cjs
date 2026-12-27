@@ -7,6 +7,12 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});
  try{
+ let online=false;
+ for(let n=0;n<100;n++){
+   try{const response=await fetch('http://127.0.0.1:8787/api/status');if((await response.json()).museumCabinet){online=true;break}}catch{}
+   await new Promise(resolve=>setTimeout(resolve,100));
+ }
+ if(!online)throw Error('Cabinet failed to start');
  fs.mkdirSync('screens',{recursive:true});
  for(const [width,height,colorScheme] of [[320,680,'light'],[390,844,'dark'],[768,1024,'light'],[1366,800,'light']]){
  const p=await browser.newPage({viewport:{width,height},colorScheme});
@@ -14,7 +20,7 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.addInitScript(theme=>{if(window===window.top){const key='test-museum/state/v2';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),theme,...(location.pathname==='/collection/passport'?{journal:[{mid:'tv',kind:'visit',title:'Посещение',date:'26.12.2026'}]}:{})}))}},colorScheme);
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- for(const route of ['welcome','home','museum/tv','demo','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','collection/passport','cabinet/']){
+ for(const route of ['welcome','camera','support','home','museum/tv','demo','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','collection/passport','cabinet/']){
  await p.goto('http://127.0.0.1:8787/'+route,{waitUntil:'domcontentloaded'});
  if(route==='cabinet/'){
  await p.fill('#f-login','admin');
