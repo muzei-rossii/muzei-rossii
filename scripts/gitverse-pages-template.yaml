@@ -1,0 +1,28 @@
+name: Publish museum web release
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract release
+        run: |
+          mkdir -p public
+          unzip -q __ARCHIVE__ -d public
+          test -s public/index.html
+          test -s public/manifest.json
+          test -s public/sw.js
+      - uses: actions/upload-pages-artifact@v1.0.0
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-go@v4
+        with:
+          go-version: '1.24'
+      - uses: actions/deploy-pages@v1
