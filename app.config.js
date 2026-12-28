@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { withAndroidManifest } = require('expo/config-plugins');
 
 // Стабильная версия native-слоя: изменения зависимостей/конфигурации
 // создают другой runtime, обычные правки экранов — нет.
@@ -26,7 +27,7 @@ module.exports = ({ config }) => {
     throw new Error('LAB_EXPO_PROJECT_ID должен быть UUID проекта Expo');
   }
   const versionCode = Number(process.env.MUZEI_ANDROID_VERSION_CODE);
-  return {
+  return withAndroidManifest({
     ...config,
     owner: 'romans-best-team',
     android: {
@@ -52,5 +53,10 @@ module.exports = ({ config }) => {
       ...config.experiments,
       ...(process.env.EXPO_BASE_URL ? { baseUrl: process.env.EXPO_BASE_URL } : {}),
     },
-  };
+  }, config => {
+    const application = config.modResults.manifest.application?.[0];
+    if (!application) throw new Error('Android manifest application is missing');
+    application.$ = { ...application.$, 'android:allowBackup': 'false', 'android:usesCleartextTraffic': 'false' };
+    return config;
+  });
 };

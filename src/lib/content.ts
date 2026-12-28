@@ -1,4 +1,5 @@
 import { pagesBase, storagePrefix } from './web-base';
+import { validId } from './qr';
 // Загрузка музеев. Приложение пустое: каталог и папки музеев лежат отдельно
 // (сейчас на GitHub Pages, потом на своём сервере) и подгружаются из интернета.
 //
@@ -120,6 +121,7 @@ function packDirs(id: string): Directory[] {
 }
 
 export function isDownloaded(id: string) {
+  if (!validId(id)) return false;
   if (isWeb) {try{return !!globalThis.localStorage?.getItem(`${storagePrefix}/download/${id}`);}catch{return false;}}
   return packDirs(id).some((d) => new File(d, 'pack.json').exists);
 }
@@ -138,7 +140,7 @@ async function readDownloaded(id: string): Promise<Pack | null> {
 }
 
 export async function loadPack(id: string): Promise<{ data: Pack; source: Source } | null> {
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id) || ['constructor', 'prototype', '__proto__'].includes(id)) return null;
+  if (!validId(id)) return null;
   const downloaded = await readDownloaded(id);
   const bundled=Object.prototype.hasOwnProperty.call(BUNDLED_PACKS,id)?BUNDLED_PACKS[id]:undefined;
   if (downloaded && (!bundled||downloaded.version>=bundled.version)) return { data: downloaded, source: 'offline' };
@@ -175,7 +177,7 @@ const downloading = new Set<string>();
 
 export async function downloadPack(id: string, onProgress?: (done: number, total: number) => void, minVersion?: number) {
 
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(id)||['constructor','prototype','__proto__'].includes(id)) throw new Error('Неизвестный музей');
+  if (!validId(id)) throw new Error('Неизвестный музей');
   if (downloading.has(id)) throw new Error('Музей уже скачивается');
   downloading.add(id);
   let dir: Directory | undefined;
@@ -209,6 +211,7 @@ export async function downloadPack(id: string, onProgress?: (done: number, total
       });
     });
     pack.exhibitions.forEach((x) => addPhoto(x.cover));
+    pack.halls.forEach(h => { if(h.plan) jobs.push({ get: () => /^https:/i.test(h.plan!) ? h.plan : CONTENT_URL ? `${CONTENT_URL}/museums/${id}/${h.plan}` : undefined, put: uri => { h.plan = uri; } }); });
 
     let bytes = 0;
     for (let i = 0; i < jobs.length; i++) {
@@ -250,6 +253,7 @@ export async function downloadPack(id: string, onProgress?: (done: number, total
 }
 
 export function removePack(id: string) {
+  if (!validId(id)) return;
   if (isWeb) {globalThis.localStorage?.removeItem(`${storagePrefix}/download/${id}`);return;}
   if (downloading.has(id)) throw new Error('Дождитесь окончания загрузки');
   const dir = museumDir(id);

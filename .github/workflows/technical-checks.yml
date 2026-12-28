@@ -33,6 +33,7 @@ jobs:
           test -s dist/content/catalog.json
           test -s dist/content/museums/tv/pack.json
           test -z "$(find dist -name '*.sqlite*' -o -name '.env*' -o -name 'server.cjs')"
+          node ops/check-stage.cjs
       - name: Dependency audit
         if: always()
         run: npm audit --omit=dev --audit-level=high

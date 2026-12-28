@@ -11,7 +11,13 @@
     "ios": {
       "bundleIdentifier": "ru.muzeirossii.app.lab",
       "supportsTablet": true,
-      "buildNumber": "15"
+      "buildNumber": "15",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsArbitraryLoadsInWebContent": false
+        }
+      }
     },
     "android": {
       "package": "ru.muzeirossii.app.lab",
@@ -29,7 +35,8 @@
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "allowBackup": false
     },
     "web": {
       "output": "single",

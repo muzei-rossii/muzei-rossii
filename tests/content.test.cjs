@@ -56,3 +56,12 @@ test('Безопасность QR: никакой произвольной сх�
 test('Музейный пакет принимает только защищенные внешние медиа и ссылки',()=>{
  for(const target of ['http://example.test/a.jpg','javascript:alert(1)','https://example.test/has space']){const x=copy(pack);x.exhibits[0].photos=[{src:target}];assert.equal(isPack(x,'tv'),false);}
 });
+
+ test('Official QR works across main and test; lookalike domains rejected',()=>{
+ for(const host of ['https://muzei-rossii.netlify.app','https://test-museum-rossii.netlify.app','https://muzei-rossii.gitverse.site/test-museum','https://muzei-rossii.gitverse.site/muzei-rossii-web']) assert.deepEqual(parseCode(host+'/e/tv/105'),{museumId:'tv',exhibitId:'105'});
+ for(const host of ['https://muzei-rossii.netlify.app.evil.test','https://muzei-rossii.netlify.app@evil.test']) assert.equal(parseCode(host+'/e/tv/105'),null);
+ });
+ test('Guide links cannot use unsafe URI schemes or embedded credentials',()=>{
+ for(const url of ['javascript:alert(1)','http://t.me/x','https://user:pass@example.org/x','https://','https://example.org\\x']){const x=copy(pack);x.guide.telegram=url;assert.equal(isPack(x,'tv'),false);}
+ const x=copy(pack);x.guide.telegram='https://t.me/example';assert.equal(isPack(x,'tv'),true);
+ });

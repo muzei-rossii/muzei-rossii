@@ -6,6 +6,16 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  await new Promise((ok,fail)=>{const t=setTimeout(()=>fail(Error('Server timeout')),10000);child.stdout.on('data',d=>{if(String(d).includes('Museum test')){clearTimeout(t);ok()}});child.on('exit',()=>{clearTimeout(t);fail(Error('Server exited'))})});
  let cookie='';const req=(url,method='GET',data,c=cookie)=>fetch(base+url,{method,headers:{'Content-Type':'application/json',Cookie:c},...(data===undefined?{}:{body:JSON.stringify(data)})});
  let r=await req('/api/login','POST',{login:'admin',password});assert.equal(r.status,200);cookie=r.headers.get('set-cookie').split(';')[0];
+ assert.match(r.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
+ const db=new (require('node:sqlite').DatabaseSync)(path.join(temp,'db.sqlite'));
+ const token=cookie.split('=')[1];const stored=db.prepare('SELECT token FROM sessions').get().token;db.close();
+ assert.notEqual(stored,token);assert.equal(stored,crypto.createHash('sha256').update(token).digest('hex'));
+ assert.equal((await req('/api/me','GET',undefined,'museum_session='+stored)).status,401);
+ assert.equal((await fetch(base+'/api/logout',{method:'POST',headers:{Cookie:cookie,Origin:'https://example.invalid'}})).status,403);
+ assert.equal((await req('/api/login','POST',{login:"admin' OR '1'='1",password},'')).status,401);
+ assert.equal((await req('/api/me','GET',undefined,cookie)).status,200);
+ assert.equal((await req('/cabinet/')).headers.get('x-frame-options'),'DENY');
+ assert.match((await req('/cabinet/')).headers.get('content-security-policy'),/frame-ancestors 'none'/);
  let draft=await (await req('/api/museum/tv/draft')).json();const old=JSON.parse(JSON.stringify(draft.pack));draft.pack.museum.about='Только тестовая запись';
  r=await req('/api/museum/tv/draft','PUT',draft);assert.equal(r.status,200);const revision=(await r.json()).revision;
  assert.equal((await (await req('/content/museums/tv/pack.json')).json()).museum.about,old.museum.about);
@@ -82,6 +92,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  assert.equal((await req(url,'GET',undefined,'')).status,200);
  assert.equal((await req('/api/logout','POST')).status,200);
  assert.equal((await req('/api/me')).status,401);
- console.log('PASS: draft, conflicts, publish, one-time QR, roles, cross-museum isolation, support, analytics.');
+ for(let i=0;i<12;i++)assert.equal((await req('/api/login','POST',{login:'missing',password:'incorrect'},'')).status,401);
+ assert.equal((await req('/api/login','POST',{login:'missing',password:'incorrect'},'')).status,429);
+ console.log('PASS: draft, conflicts, publish, one-time QR, roles, cross-museum isolation, support, analytics, session hashing, CSRF, SQL injection login probe, brute-force limiter.');
  }finally{child.kill();await new Promise(ok=>child.once('exit',ok));fs.rmSync(temp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

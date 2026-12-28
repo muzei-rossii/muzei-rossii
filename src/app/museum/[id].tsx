@@ -205,7 +205,7 @@ export default function MuseumScreen() {
           {guide&&<QuickAction icon={Users} title="Живой гид" onPress={()=>router.push(`/guide/${id}`)}/>}
           <QuickAction icon={Info} title="О музее" onPress={()=>setMore(!more)}/>
         </View>
-        {offlineOpen&&<Card style={{marginTop:8,gap:10}}><T v="h3">{offline?'Музей скачан':'Данные музея'}</T><T color={c.muted}>{offline?('Версия '+pack.version):('Тексты доступны без интернета · '+(formatBytes(entry?.packBytes)||'меньше 1 МБ'))}</T>{offline?<><Btn title={updateAvailable?'Обновить':'Проверить обновления'} kind="dark" loading={!!dl} onPress={updateAvailable?startDownload:reloadCatalog}/><Btn title="Удалить скачанные данные" kind="dark" onPress={remove}/></>:<Btn title={dl||'Скачать'} loading={!!dl} onPress={startDownload}/>}</Card>}
+        {offlineOpen&&<Card style={{marginTop:8,gap:10}}><T v="h3">{offline?(Platform.OS==='web'?'Тексты скачаны':'Музей скачан'):'Данные музея'}</T><T color={c.muted}>{offline?('Версия '+pack.version+(Platform.OS==='web'?' · фото и внешнее аудио требуют интернет.':'')):('Тексты доступны без интернета · '+(formatBytes(entry?.packBytes)||'меньше 1 МБ'))}</T>{offline?<><Btn title={updateAvailable?'Обновить':'Проверить обновления'} kind="dark" loading={!!dl} onPress={updateAvailable?startDownload:reloadCatalog}/><Btn title="Удалить скачанные данные" kind="dark" onPress={remove}/></>:<Btn title={dl||'Скачать'} loading={!!dl} onPress={startDownload}/>}</Card>}
         {more&&<Card style={{marginTop:8,gap:10}}>{m.about&&<T color={c.text2}>{m.about}</T>}
 
           {m.ticketsUrl&&<Row icon={ExternalLink} title="Билеты" onPress={()=>Linking.openURL(m.ticketsUrl!)}/>}

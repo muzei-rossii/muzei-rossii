@@ -21,13 +21,14 @@ function withRevision(mid,revision,change){
 }
 const hash=(p,s=crypto.randomBytes(16).toString('hex'))=>s+':'+crypto.scryptSync(p,s,64).toString('hex');
 const valid=(p,h)=>{try{return crypto.timingSafeEqual(Buffer.from(hash(p,h.split(':')[0])),Buffer.from(h))}catch{return false}};
+const sessionKey=token=>crypto.createHash('sha256').update(token).digest('hex');
 const pw=process.env.MUSEUM_ADMIN_PASSWORD;
 if(!q('SELECT login FROM users LIMIT 1')){if(!pw||pw.length<12)throw new Error('Set MUSEUM_ADMIN_PASSWORD (at least 12 characters) before first run.');run('INSERT INTO users VALUES (?,?,?,?)','admin',hash(pw),'platform',null)}
 for(const m of base.museums){const f=path.join(root,'content/museums',m.id,'pack.json');if(fs.existsSync(f)){const p=fs.readFileSync(f,'utf8');run('INSERT OR IGNORE INTO museums(id,draft,published,revision) VALUES(?,?,?,?)',m.id,p,p,JSON.parse(p).version)}}
 function json(res,n,data){res.writeHead(n,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}
 function error(n,m){throw Object.assign(new Error(m),{status:n})}
 async function body(req){let a=[];let n=0;for await(const s of req){n+=s.length;if(n>2_000_000)error(413,'Слишком большой файл');a.push(s)}try{const data=JSON.parse(Buffer.concat(a).toString()||'{}');if(!data||typeof data!=='object'||Array.isArray(data))throw Error();return data}catch{error(400,'Некорректный JSON')}}
-function auth(req){const token=(req.headers.cookie||'').match(/(?:^|; )museum_session=([a-f0-9]{64})/);return token&&q('SELECT users.* FROM sessions JOIN users USING(login) WHERE token=? AND expires>?',token[1],Date.now())}
+function auth(req){const token=(req.headers.cookie||'').match(/(?:^|; )museum_session=([a-f0-9]{64})/);return token&&q('SELECT users.* FROM sessions JOIN users USING(login) WHERE token=? AND expires>?',sessionKey(token[1]),Date.now())}
 function requireUser(req,mid,roles){const u=auth(req);if(!u)error(401,'Войдите в кабинет');if(u.role!=='platform'&&(u.mid!==mid||!roles.includes(u.role)))error(403,'Недостаточно прав');return u}
 const safeId=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(x)&&!['constructor','prototype','__proto__'].includes(x.toLowerCase());
 const iso=()=>new Date().toISOString();
@@ -54,7 +55,10 @@ const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost'),p=url.pathname,m=req.method;
  res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Referrer-Policy','no-referrer');
- if(p.startsWith('/cabinet'))res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Permissions-Policy','camera=(self), geolocation=(self), microphone=()');
+ if(process.env.HTTPS_PROXY_MODE==='1')res.setHeader('Strict-Transport-Security','max-age=31536000');
+ if(p==='/cabinet'||p.startsWith('/cabinet/'))res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
  const client=process.env.HTTPS_PROXY_MODE==='1'&&req.socket.remoteAddress==='127.0.0.1'&&req.headers['x-real-ip']||req.socket.remoteAddress;
  if(m!=='GET'&&m!=='HEAD'&&req.headers.origin&&req.headers.origin!==('http'+(process.env.HTTPS_PROXY_MODE==='1'?'s':'')+'://'+req.headers.host))error(403,'Недопустимый источник');
  if(p.startsWith('/api/')&&!['GET','HEAD'].includes(m)){
@@ -64,8 +68,8 @@ const server=http.createServer(async(req,res)=>{try{
  if(max){const key=p+client,now=Date.now();let v=quotas.get(key);if(!v||now-v.t>=60000)v={n:0,t:now};quotas.set(key,v);if(++v.n>max)error(429,'Попробуйте через минуту')}
  }
  if(p==='/api/status'&&m==='GET')return json(res,200,{museumCabinet:true});
- if(p==='/api/login'&&m==='POST'){const key=client,old=loginAttempts.get(key)||{n:0,t:Date.now()};if(Date.now()-old.t>600000){old.n=0;old.t=Date.now()}if(old.n>=12)error(429,'Попробуйте позже');const b=await body(req),u=q('SELECT * FROM users WHERE login=?',String(b.login||''));if(!u||typeof b.password!=='string'||b.password.length>256||!valid(b.password,u.hash)){old.n++;loginAttempts.set(key,old);error(401,'Неверный логин или пароль')}loginAttempts.delete(key);const token=crypto.randomBytes(32).toString('hex');run('INSERT INTO sessions VALUES (?,?,?)',token,u.login,Date.now()+43200000);res.setHeader('Set-Cookie','museum_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200'+(process.env.HTTPS_PROXY_MODE==='1'?'; Secure':''));return json(res,200,{login:u.login,role:u.role,mid:u.mid})}
- if(p==='/api/logout'&&m==='POST'){const token=(req.headers.cookie||'').match(/museum_session=([a-f0-9]{64})/);if(token)run('DELETE FROM sessions WHERE token=?',token[1]);res.setHeader('Set-Cookie','museum_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'+(process.env.HTTPS_PROXY_MODE==='1'?'; Secure':''));return json(res,200,{ok:true})}
+ if(p==='/api/login'&&m==='POST'){const key=client,old=loginAttempts.get(key)||{n:0,t:Date.now()};if(Date.now()-old.t>600000){old.n=0;old.t=Date.now()}if(old.n>=12)error(429,'Попробуйте позже');const b=await body(req),u=q('SELECT * FROM users WHERE login=?',String(b.login||''));if(!u||typeof b.password!=='string'||b.password.length>256||!valid(b.password,u.hash)){old.n++;loginAttempts.set(key,old);error(401,'Неверный логин или пароль')}loginAttempts.delete(key);const token=crypto.randomBytes(32).toString('hex');run('INSERT INTO sessions VALUES (?,?,?)',sessionKey(token),u.login,Date.now()+43200000);res.setHeader('Set-Cookie','museum_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200'+(process.env.HTTPS_PROXY_MODE==='1'?'; Secure':''));return json(res,200,{login:u.login,role:u.role,mid:u.mid})}
+ if(p==='/api/logout'&&m==='POST'){const token=(req.headers.cookie||'').match(/museum_session=([a-f0-9]{64})/);if(token)run('DELETE FROM sessions WHERE token=?',sessionKey(token[1]));res.setHeader('Set-Cookie','museum_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'+(process.env.HTTPS_PROXY_MODE==='1'?'; Secure':''));return json(res,200,{ok:true})}
  if(p==='/api/me'){let u=auth(req);if(!u)error(401,'Войдите');return json(res,200,{login:u.login,role:u.role,mid:u.mid,museums:all('SELECT id,draft FROM museums').filter(x=>u.role==='platform'||x.id===u.mid).map(x=>({id:x.id,name:JSON.parse(x.draft).museum.name}))})}
  if(p==='/content/catalog.json'&&m==='GET')return json(res,200,catalog());
  let match=p.match(/^\/content\/museums\/([^/]+)\/pack.json$/);if(match&&m==='GET'){const row=q('SELECT published FROM museums WHERE id=?',match[1]);if(!row?.published)error(404,'Нет опубликованного пакета');return json(res,200,JSON.parse(row.published))}

@@ -10,7 +10,7 @@ fs.copyFileSync(path.join(__dirname, '../assets/images/icon.png'), path.join(dir
 const manifest = {id: root, name, short_name: name, start_url: root, scope: root, display:'standalone',background_color:'#0C0D10',theme_color:'#0C0D10',icons:[{src:root+'apple-touch-icon.png',sizes:'1024x1024',type:'image/png',purpose:'any'}]};
 fs.writeFileSync(path.join(dir,'manifest.json'), JSON.stringify(manifest,null,2));
 const index = path.join(dir,'index.html');
-const tags = '<style>html,body{background:#0C0D10}#root:empty{display:flex;align-items:center;justify-content:center}#root:empty::after{content:"Музеи России";color:#fff;font:700 32px system-ui;letter-spacing:-1px}</style><link rel="manifest" href="'+root+'manifest.json"><link rel="apple-touch-icon" href="'+root+'apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="'+name+'"><meta name="theme-color" content="#0C0D10">';
+const tags = '<meta http-equiv="Content-Security-Policy" content="object-src &apos;none&apos;; base-uri &apos;self&apos;; form-action &apos;self&apos;"><style>html,body{background:#0C0D10}#root:empty{display:flex;align-items:center;justify-content:center}#root:empty::after{content:"Музеи России";color:#fff;font:700 32px system-ui;letter-spacing:-1px}</style><link rel="manifest" href="'+root+'manifest.json"><link rel="apple-touch-icon" href="'+root+'apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="'+name+'"><meta name="theme-color" content="#0C0D10">';
 const register = `<script>
 (function(){
   function offer(label,action){
@@ -60,7 +60,7 @@ const html = fs.readFileSync(index,'utf8').replace('lang="en"','lang="ru"').repl
 fs.writeFileSync(index,html);
 fs.writeFileSync(path.join(dir,'404.html'),html);
 function walk(folder, prefix='') {return fs.readdirSync(folder,{withFileTypes:true}).flatMap(e=> e.isDirectory()? (e.name==='content'?[]:walk(path.join(folder,e.name),prefix+e.name+'/')) : (/\.(map|txt)$/.test(e.name)||e.name==='sw.js'?[]:[prefix+e.name]));}
-fs.writeFileSync(path.join(dir,'_headers'), '/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(self), geolocation=(self), microphone=()\n/sw.js\n  Cache-Control: no-cache\n');
+fs.writeFileSync(path.join(dir,'_headers'), '/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n  Strict-Transport-Security: max-age=31536000\n  Content-Security-Policy: object-src \'none\'; base-uri \'self\'; form-action \'self\'; frame-ancestors \'none\'\n  Permissions-Policy: camera=(self), geolocation=(self), microphone=()\n/sw.js\n  Cache-Control: no-cache\n');
 fs.writeFileSync(path.join(dir,'_redirects'),'/* /index.html 200\n');
 const assets=walk(dir).filter(f=>!['_headers','_redirects'].includes(f)).sort();
 const hash=crypto.createHash('sha256'); for(const f of assets)hash.update(fs.readFileSync(path.join(dir,f)));
