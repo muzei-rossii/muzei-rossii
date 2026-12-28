@@ -187,25 +187,21 @@ export default function MuseumScreen() {
         
         <MuseumAddress address={m.address} detail={statusLine} onRoute={()=>openRoute(m.lat,m.lon)}/>
         {progress && progTour && progTour.stops[progress.index] && <Card style={{marginTop:8,flexDirection:'row',gap:10,alignItems:'center'}} onPress={()=>router.push(`/exhibit/${id}/${progTour.stops[progress.index]}?tour=${progTour.id}&i=${progress.index}`)}><View style={{flex:1}}><T v="caption" color={c.muted}>Продолжить экскурсию</T><T v="strong">{progTour.title} · {progress.index+1} из {progTour.stops.length}</T></View><ChevronRight color={c.text}/></Card>}
-        <View style={{flexDirection:width<360||state.largeText?'column':'row',alignItems:'stretch',gap:10,marginTop:12}}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Экскурсии" onPress={()=>router.push(`/tours/${id}`)} style={({pressed})=>({flex:1,minHeight:148,padding:18,borderRadius:18,backgroundColor:c.accent,justifyContent:'space-between',gap:14,opacity:pressed?.8:1})}>
-             <Headphones size={27} color="#FFFFFF" strokeWidth={1.8}/><View style={{gap:4}}><T v="name" color="#FFFFFF" style={{fontSize:21,lineHeight:26}}>Экскурсии</T><T v="small" color="#FFFFFF">{audioguides(pack.tours.length)}</T></View>
-          </Pressable>
-          {pack.exhibits.some(isThreadObject)&&<ThreadFeature tile resume={hasActiveThread(pack,state.threads[id])} onPress={()=>router.push(`/threads/${id}`)}/>}
+        <View style={{gap:10,marginTop:12}}>
+          {!!pack.tours.length && <Btn title={progTour && progress && progTour.stops[progress.index] ? 'Выбрать другую экскурсию' : 'Выбрать экскурсию'} icon={Headphones} onPress={()=>router.push(`/tours/${id}`)} />}
+          <Btn kind="dark" icon={ScanQrCode} title="Найти экспонат" sub="Номер, QR-код или фото" onPress={()=>{set({lastMuseum:id});router.push(`/find/${id}`);}}/>
         </View>
-        {id==='tv'&&<Btn title="Личный маршрут · демо" sub="По времени и интересам" kind="dark" icon={LayoutGrid} style={{marginTop:10}} onPress={()=>router.push('/demo')}/>}
-        <View style={{backgroundColor:c.surface,borderWidth:1,borderColor:c.line,borderRadius:24,marginTop:11,overflow:'hidden'}}>
-          <Pressable accessibilityRole="button" onPress={()=>router.push(`/gallery/${id}`)} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,padding:15,opacity:pressed?.7:1})}><LayoutGrid color={c.text} size={25}/><View style={{flex:1,gap:2}}><T v="h3">Экспонаты</T><T v="small" color={c.muted}>Самостоятельный осмотр · каталог</T></View><ChevronRight color={c.muted}/></Pressable>
-          <View style={{height:1,backgroundColor:c.line,marginHorizontal:15}}/>
-          <Pressable accessibilityRole="button" onPress={()=>{set({lastMuseum:id});router.push(`/find/${id}`);}} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,padding:15,opacity:pressed?.7:1})}><ScanQrCode color={c.text} size={25}/><View style={{flex:1,gap:2}}><T v="h3">Узнать об экспонате</T><T v="small" color={c.muted}>Фото, QR-код или номер</T></View><ChevronRight color={c.muted}/></Pressable>
-        </View>
-        <Pressable accessibilityRole="button" onPress={()=>router.push(`/exhibitions?museumId=${id}`)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:15,borderRadius:18,backgroundColor:c.surface,borderWidth:1,borderColor:c.line,marginTop:11}}><Frame color={c.text} size={24}/><View style={{flex:1,gap:2}}><T v="h3">Выставки</T><T v="small" color={c.muted}>Постоянные, текущие и предстоящие</T></View><ChevronRight color={c.muted}/></Pressable>
+        {pack.exhibits.some(isThreadObject)&&<ThreadFeature resume={hasActiveThread(pack,state.threads[id])} onPress={()=>router.push(`/threads/${id}`)}/>}
+        <Card style={{marginTop:12}}>
+          <Row icon={LayoutGrid} title="Каталог экспонатов" onPress={()=>router.push(`/gallery/${id}`)}/>
+          <Row last icon={Frame} title="Выставки" onPress={()=>router.push(`/exhibitions?museumId=${id}`)}/>
+        </Card>
         <View style={{flexDirection:'row',gap:6,marginTop:12}}>
-          <QuickAction icon={Download} title={offline?'Скачано':'Скачать для офлайна'} onPress={()=>setOfflineOpen(!offlineOpen)}/>
+          <QuickAction icon={Download} title={offline?'Скачано':'Скачать'} onPress={()=>setOfflineOpen(!offlineOpen)}/>
           {guide&&<QuickAction icon={Users} title="Живой гид" onPress={()=>router.push(`/guide/${id}`)}/>}
           <QuickAction icon={Info} title="О музее" onPress={()=>setMore(!more)}/>
         </View>
-        {offlineOpen&&<Card style={{marginTop:8,gap:10}}><T v="h3">{offline?(Platform.OS==='web'?'Тексты скачаны':'Музей скачан'):'Данные музея'}</T><T color={c.muted}>{offline?('Версия '+pack.version+(Platform.OS==='web'?' · фото и внешнее аудио требуют интернет.':'')):('Тексты доступны без интернета · '+(formatBytes(entry?.packBytes)||'меньше 1 МБ'))}</T>{offline?<><Btn title={updateAvailable?'Обновить':'Проверить обновления'} kind="dark" loading={!!dl} onPress={updateAvailable?startDownload:reloadCatalog}/><Btn title="Удалить скачанные данные" kind="dark" onPress={remove}/></>:<Btn title={dl||'Скачать'} loading={!!dl} onPress={startDownload}/>}</Card>}
+        {offlineOpen&&<Card style={{marginTop:8,gap:10}}><T v="h3">{offline?(Platform.OS==='web'?'Тексты скачаны':'Музей скачан'):'Читать без интернета'}</T><T color={c.muted}>{offline?('Версия '+pack.version+(Platform.OS==='web'?' · фото и внешнее аудио требуют интернет.':'')):('Тексты доступны без интернета · '+(formatBytes(entry?.packBytes)||'меньше 1 МБ'))}</T>{offline?<><Btn title={updateAvailable?'Обновить':'Проверить обновления'} kind="dark" loading={!!dl} onPress={updateAvailable?startDownload:reloadCatalog}/><Btn title="Удалить скачанные данные" kind="dark" onPress={remove}/></>:<Btn title={dl||'Скачать'} loading={!!dl} onPress={startDownload}/>}</Card>}
         {more&&<Card style={{marginTop:8,gap:10}}>{m.about&&<T color={c.text2}>{m.about}</T>}
 
           {m.ticketsUrl&&<Row icon={ExternalLink} title="Билеты" onPress={()=>Linking.openURL(m.ticketsUrl!)}/>}
@@ -249,4 +245,3 @@ function ScrollViewWithHero({ hero, children }: { hero: React.ReactNode; childre
     </TopScroll>
   );
 }
-

@@ -36,6 +36,7 @@ export default function ExhibitScreen() {
   const { pack, loading, reload } = usePack(museumId);
   const { state, saveProgress, markSeen, toggleFavorite, addStamp, set } = useStore();
   const player = usePlayer();
+  const [settings, showSettings] = useState(false);
   const [full, setFull] = useState(false);
   useEffect(()=>setFull(false),[id]);
   const auto=state.autoAdvance;
@@ -189,26 +190,42 @@ export default function ExhibitScreen() {
         <View style={{width:'100%',maxWidth:700,alignSelf:'center',paddingHorizontal:14,paddingTop:9,gap:5}}>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
             <T v="caption" color={c.muted} style={{flex:1}}>{isCurrent&&player.timing?clock(player.timing.current)+' / '+clock(player.timing.total):isCurrent?(playing?'Идёт рассказ':player.progress>=1?'Рассказ завершён':'Пауза'):'Аудиорассказ'}</T>
+            <Pressable accessibilityRole="button" accessibilityState={{expanded:settings}} onPress={()=>showSettings(!settings)} style={{minHeight:44,justifyContent:'center',paddingHorizontal:6}}>
+              <T v="strong">{settings?'Скрыть':'Аа · Настройки'}</T>
+            </Pressable>
+          </View>
+          {settings&&<View style={{gap:4}}>
+            <View style={{flexDirection:'row',gap:6}}>
+              {['Обычный','Крупный','Очень крупный'].map((label,i)=>{
+                const selected=i===(state.customReading?(state.extraReading?2:state.largeReading?1:0):state.largeText?1:0);
+                return <Pressable key={label} accessibilityRole="button" accessibilityLabel={'Текст: '+label} accessibilityState={{selected}} onPress={()=>set({customReading:true,largeReading:i===1,extraReading:i===2})} style={{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',backgroundColor:selected?c.accent:c.surface2,borderRadius:12}}>
+                  <T v="caption" style={{textAlign:'center'}} color={selected?c.onAccent:c.text}>{label}</T>
+                </Pressable>;
+              })}
+            </View>
+            <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Скорость речи" onPress={()=>player.setRate(RATES[(RATES.indexOf(player.rate)+1)%RATES.length])} style={{paddingHorizontal:8,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:12,backgroundColor:c.surface2}}>
+              <T v="strong">Скорость {String(player.rate).replace('.',',')}×</T>
+            </Pressable>
             {tour&&<Pressable accessibilityRole="switch" accessibilityLabel="Автопереход" accessibilityHint="После рассказа автоматически открыть следующую остановку" aria-checked={auto} accessibilityState={{checked:auto}} onPress={()=>setAuto(!auto)} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:44,paddingLeft:4}}>
               <T v="caption" color={c.text}>Автопереход</T>
               <View style={{width:38,height:23,borderRadius:13,backgroundColor:auto?c.accent:c.line,padding:3,justifyContent:'center',alignItems:auto?'flex-end':'flex-start'}}><View style={{width:17,height:17,borderRadius:9,backgroundColor:auto?c.onAccent:c.muted}}/></View>
             </Pressable>}
-          </View>
+            </View>
+          </View>}
           <View accessibilityRole="progressbar" accessibilityLabel="Прогресс аудиорассказа" accessibilityValue={{min:0,max:100,now:Math.round((isCurrent?player.progress:0)*100)}} style={{height:5,borderRadius:3,backgroundColor:c.line}}>
             <View style={{height:5,borderRadius:3,backgroundColor:c.accent,width:`${(isCurrent?player.progress:0)*100}%`}}/>
           </View>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,minHeight:54}}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Скорость речи" onPress={()=>player.setRate(RATES[(RATES.indexOf(player.rate)+1)%RATES.length])} style={{width:48,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:12,backgroundColor:c.surface2}}>
-              <T v="strong">{String(player.rate).replace('.',',')}×</T>
-            </Pressable>
+
             <View style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:width<360?5:12}}>
-              {[-10,0,10].map(delta=>delta===0?<Pressable key={delta} accessibilityRole="button" accessibilityLabel={playing?'Пауза':'Слушать рассказ'} onPress={()=>isCurrent?player.toggle():play()} style={{width:58,height:58,borderRadius:29,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>
+              {[-15,0,15].map(delta=>delta===0?<Pressable key={delta} accessibilityRole="button" accessibilityLabel={playing?'Пауза':'Слушать рассказ'} onPress={()=>isCurrent?player.toggle():play()} style={{width:58,height:58,borderRadius:29,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>
                 {playing?<Pause size={23} color={c.onAccent} fill={c.onAccent}/>:<Play size={23} color={c.onAccent} fill={c.onAccent}/>}
-              </Pressable>:<Pressable key={delta} accessibilityRole="button" accessibilityLabel={delta<0?'Назад на 10 секунд':'Вперёд на 10 секунд'} accessibilityState={{disabled:!canSeek}} disabled={!canSeek} onPress={()=>player.seek(delta)} style={{width:width<360?44:48,minHeight:48,alignItems:'center',justifyContent:'center',opacity:canSeek?1:.4}}>
-                {delta<0?<RotateCcw color={c.text} size={19}/>:<RotateCw color={c.text} size={19}/>}<T v="caption" color={c.muted}>10 с</T>
+              </Pressable>:<Pressable key={delta} accessibilityRole="button" accessibilityLabel={delta<0?'Назад на 15 секунд':'Вперёд на 15 секунд'} accessibilityState={{disabled:!canSeek}} disabled={!canSeek} onPress={()=>player.seek(delta)} style={{width:width<360?44:48,minHeight:48,alignItems:'center',justifyContent:'center',opacity:canSeek?1:.4}}>
+                {delta<0?<RotateCcw color={c.text} size={19}/>:<RotateCw color={c.text} size={19}/>}<T v="caption" color={c.muted}>15 с</T>
               </Pressable>)}
             </View>
-            <View style={{width:width<360?24:48}}/>
+            
           </View>
           {tour&&next&&<T v="caption" numberOfLines={1} color={c.text2}>Далее · {next.title}</T>}
           {tour&&<View style={{flexDirection:'row',gap:8,paddingTop:4}}>

@@ -18,6 +18,7 @@ export default function Tours() {
   const { museumId } = useLocalSearchParams<{ museumId: string }>();
   const { pack, loading, reload } = usePack(museumId);
   const { state, set, saveProgress } = useStore();
+  const [byTime, setByTime] = React.useState(false);
   if (!pack) return <PackUnavailable loading={loading} reload={reload} />;
 
   const kids = hasKids(pack);
@@ -41,12 +42,15 @@ export default function Tours() {
         {kids ? "Выбранный формат сохранится." : "Детский формат пока недоступен."}
       </T>
 
-      <Section title="Подобрать по времени" />
-      {!!pack.tours.length&&<List>{[15,30,60].map(n=>{
+      {!!tours.length && <Card style={{marginTop:16}}>
+        <Row icon={Clock} title={byTime?'Скрыть варианты':'Подобрать по времени'} sub="15, 30 или 60 минут" last={museumId!=='tv'} onPress={()=>setByTime(!byTime)}/>
+        {museumId==='tv'&&<Row last icon={ListChecks} title="Личный маршрут" sub="По интересам · демо" onPress={()=>router.push('/demo')}/>}
+      </Card> }
+      {byTime&&!!pack.tours.length&&<List>{[15,30,60].map(n=>{
         const route=timed(pack,n,state.level,state.speechRate);
         return route && <Row key={n} icon={Clock} title={route.title} sub={(progress?.tourId===route.id?'Продолжить · ':'')+route.subtitle} onPress={()=>start(route.id)}/>
       })}</List>}
-      {!pack.tours.length&&<T>В музее пока нет маршрутов.</T>}<T v="small" color={c.muted} style={{marginTop:8}}>Время примерное: с учётом осмотра и переходов.</T>
+      {!pack.tours.length&&<T>В музее пока нет маршрутов.</T>}{byTime&&<T v="small" color={c.muted} style={{marginTop:8}}>Время примерное: с учётом осмотра и переходов.</T>}
       <Section title="Готовые маршруты" />
       <View style={{ gap: 10 }}>
         {tours.map((t) => {

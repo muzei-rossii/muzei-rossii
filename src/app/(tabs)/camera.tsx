@@ -36,7 +36,7 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
   const museumId = scoped?params.museum:contextual?selectedMuseum:state.lastMuseum;
   const back=()=>{if(router.canGoBack())goBack();else router.replace(contextMuseum?('/museum/'+contextMuseum) as any:'/home');};
   const { pack } = usePack(museumId);
-  const [mode, setMode] = useState<'num' | 'qr' | 'photo'>(scoped?'photo':'qr');
+  const [mode, setMode] = useState<'num' | 'qr' | 'photo'>(scoped?'photo':'num');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
@@ -92,7 +92,7 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
         {contextual&&<Header title="Найти экспонат" onBack={back}/>}
         <Edition title="Найти экспонат" kind="camera"/>
         <Btn title="Сканировать QR-код" onPress={() => { setError(''); setMode('qr'); }} />
-        <EmptyState icon={ScanQrCode} title="Сначала выберите музей" text="Номера на табличках свои в каждом музее. QR-код на входе в музей откроет его сам." />
+        <EmptyState icon={ScanQrCode} title="Выберите музей для поиска" text="В музее можно искать по номеру или фото." />
         <List>
           {connected.map((m, i) => (
             <Row key={m.id} title={m.name} sub={m.district} thumb={<View style={{width:76,borderRadius:10,overflow:'hidden'}}><MuseumCover id={m.id} height={72} compactCredit/></View>} onPress={() => {setSelectedMuseum(m.id);set({ lastMuseum: m.id });}} last={i === connected.length - 1} />
@@ -106,9 +106,9 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: contextual?0:insets.top + 12,width:'100%',maxWidth:720,alignSelf:'center' }}>
-      {contextual&&<Header title="К музею" onBack={back}/>}
+      {contextual&&<Header title="Найти экспонат" onBack={back}/>}
       <View style={{ paddingHorizontal: 20 }}>
-        <T v="name" style={{marginVertical:8}}>Найти экспонат</T>
+        {!contextual&&<T v="name" style={{marginVertical:8}}>Найти экспонат</T>}
         <Segmented<'num' | 'qr' | 'photo'>
           items={[
             { id: 'num', title: 'Номер' },
@@ -118,27 +118,31 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
           value={mode}
           onChange={(next) => { setError(''); setMode(next); }}
         />
+        {museumId&&!scoped&&mode!=='photo'&&<Pressable accessibilityRole="button" onPress={()=>router.push(`/gallery/${museumId}`)} style={{minHeight:44,justifyContent:'center'}}>
+          <T v="strong" color={c.text} style={{textDecorationLine:"underline"}}>Выбрать из каталога</T>
+        </Pressable>}
         {contextMuseum?<T v="caption" color={c.muted} style={{marginTop:10,marginBottom:8}}>{pack?.museum.name??'Выбранный музей'}</T>:<Pressable accessibilityRole="button" accessibilityLabel="Выбрать другой музей" onPress={()=>{if(scoped){router.replace(`/threads/${museumId}`);return;}setSelectedMuseum(undefined);set({lastMuseum:undefined});setMode('num');setCode('');setError('');}} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:6}}>
           <T v="small" color={c.text2} style={{flex:1}}>{pack?.museum.name??'Музей не выбран'}</T><T v="caption" color={c.accent}>{scoped?'К нитям':'Сменить'}</T><ChevronDown size={16} color={c.muted}/>
         </Pressable>}
       </View>
 
       {mode === 'photo' && museumId ? (
-        <TopScroll style={{flex:1}} contentContainerStyle={{padding:20,paddingBottom:24}}>{focused&&pack&&<ThreadPhoto museumId={museumId} variant={scoped?'thread':'lookup'} objects={pack.exhibits.filter(isThreadObject)} onCancel={()=>setMode('num')} onSelect={e=>openCode(e.id)}/>}</TopScroll>
+        <TopScroll style={{flex:1}} contentContainerStyle={{padding:20,paddingBottom:24}}>{focused&&pack&&<ThreadPhoto museumId={museumId} variant={scoped?'thread':'lookup'} objects={scoped?pack.exhibits.filter(isThreadObject):pack.exhibits} onCancel={()=>setMode('num')} onSelect={e=>openCode(e.id)}/>}</TopScroll>
       ) : mode === 'num' ? (
         <>
         <TopScroll style={{flex:1}} contentContainerStyle={{paddingHorizontal:20,paddingBottom:16}}>
-          <View style={{ marginTop: 6, minHeight: 72, backgroundColor:c.surface,borderRadius:22,paddingHorizontal:18,borderWidth:1,borderColor:c.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ marginTop: 6, minHeight: height<720?54:72, backgroundColor:c.surface,borderRadius:22,paddingHorizontal:18,borderWidth:1,borderColor:c.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <TextInput accessibilityLabel="Номер экспоната" value={code} onChangeText={value=>{setCode(value.replace(/[^0-9]/g,'').slice(0,5));setError('');}} inputMode="numeric" keyboardType="number-pad" showSoftInputOnFocus={false} placeholder="№" placeholderTextColor={c.muted} maxLength={5} onSubmitEditing={()=>code&&openCode(code)} style={{width:130,fontFamily:fonts.bold,fontSize:38,color:c.text,padding:0}}/>
             <T v="small" color={c.muted} style={{ flex: 1, textAlign: 'right', marginLeft: 12 }} numberOfLines={2}>
               {found?.title ?? ''}
             </T>
           </View>
-          <T v="small" color={error ? c.danger : c.muted} style={{ minHeight: 38, marginTop: 8 }}>
-            {error || 'Номер написан на табличке у экспоната'}
+          <T v="small" color={error ? c.danger : c.muted} style={{ minHeight: 22, marginTop: 6 }}>
+            {error || 'Введите номер с таблички'}
           </T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-            {KEYS.map((k, i) => (
+          <View style={{gap: 8, marginTop: 6}}>
+            {[0,3,6,9].map(start=><View key={start} style={{flexDirection:'row',gap:8}}>
+            {KEYS.slice(start,start+3).map((k, i) => (
               <Pressable
                 key={i}
                 disabled={!k}
@@ -149,8 +153,8 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
                   setCode((s) => (k === '⌫' ? s.slice(0, -1) : s.length < 5 ? s + k : s));
                 }}
                 style={({ pressed }) => ({
-                  width: '31.5%',
-                  height: height<720?47:54,
+                  flex: 1,
+                  height: height<720?44:54,
                   borderRadius: radius.m,
                   backgroundColor: k ? (pressed ? c.line : c.surface2) : 'transparent',
                   alignItems: 'center',
@@ -159,6 +163,7 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
                 {k === '⌫' ? <Delete size={24} color={c.text} /> : <T style={{ fontFamily: fonts.semi, fontSize: 24 }}>{k}</T>}
               </Pressable>
             ))}
+            </View>)}
           </View>
         </TopScroll>
         <View style={{paddingHorizontal:20,paddingTop:8,paddingBottom:insets.bottom+10,backgroundColor:c.bg,borderTopWidth:1,borderColor:c.line}}><Btn title="Открыть экспонат" disabled={!code} onPress={()=>openCode(code)}/></View>

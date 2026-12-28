@@ -189,14 +189,10 @@ function Experience({
   return (
     <Screen
       key={route.length ? 'read' + index + '-' + route[0].id : mode}
-      header={<Header title="Демо · Музей телевидения" onBack={close} />}
+      header={<Header title="Личный маршрут" onBack={close} />}
     >
       <View style={{ gap: 14, maxWidth: 650, width: '100%', alignSelf: 'center', paddingTop: 8 }}>
-        {!current && <Card style={{gap:10}}>
-          <T v="strong">Показ для музея</T>
-          <T color={c.text2}>Карточки и расположение предметов пока демонстрационные. Выберите время прогулки или посмотрите, как один предмет ведёт к другому.</T>
-          <Btn kind="thread" title="Показать нить от КВН-49" onPress={()=>router.push('/threads/tv?from=105')}/>
-        </Card>}
+        {!current && <T v="small" color={c.muted}>Демо Музея телевидения. Расположение экспонатов пока условное.</T>}
         {current ? (
           <Reveal style={{ gap: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

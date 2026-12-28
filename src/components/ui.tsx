@@ -45,7 +45,7 @@ export function T({ v = 'body', color, style, ...rest }: TextProps & { v?: Varia
   const c = useColors();
   const { state } = useStore();
   const base = V[v];
-  const k = state.largeText ? 1.18 : 1;
+  const k = v==='reading' && state.customReading ? (state.extraReading ? 1.45 : state.largeReading ? 1.18 : 1) : state.largeText ? 1.18 : 1;
   const override = StyleSheet.flatten(style) ?? {};
   const scaled = k!==1 ? {fontSize:(override.fontSize??base.fontSize??16)*k,lineHeight:Math.max((override.lineHeight??base.lineHeight??22)*k,(override.fontSize??base.fontSize??16)*k*1.25)}:null;
   return (

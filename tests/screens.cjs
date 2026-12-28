@@ -61,6 +61,7 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
   await p.screenshot({path:'screens/'+width+'-path.png'});
  }
  if(route.startsWith('exhibit/')){
+  await p.getByText('Аа · Настройки',{exact:true}).click();
   const toggle=p.getByRole('switch',{name:'Автопереход'});
   const before=await toggle.getAttribute('aria-checked');
   await toggle.click();

@@ -24,6 +24,9 @@ export type State = {
   level: Level;
   theme: 'dark' | 'light' | 'system';
   largeText: boolean;
+  extraReading?: boolean;
+  largeReading?: boolean;
+  customReading?: boolean;
   speechRate: number;
   autoAdvance: boolean;
   audioPlace?:{file:string,seconds:number};
@@ -50,6 +53,9 @@ const DEFAULT: State = {
   level: 'long',
   theme: 'dark',
   largeText: false,
+  extraReading: false,
+  largeReading: false,
+  customReading: false,
   speechRate: 1,
   autoAdvance: false,
   wifiOnly: true,
