@@ -1,0 +1,78 @@
+name: Publish release to GitVerse
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Release destination'
+        required: true
+        type: choice
+        options:
+          - test
+          - main
+permissions:
+  contents: read
+concurrency:
+  group: gitverse-release-${{ inputs.channel }}
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check release branch
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          if [[ "$CHANNEL" == main ]]; then test "$GITHUB_REF" = refs/heads/main; else test "$GITHUB_REF" = refs/heads/development; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - name: Build and verify public release
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          node scripts/pages-release.cjs "$CHANNEL"
+          out="release-pages-$CHANNEL"
+          test -s "$out/index.html" && test -s "$out/manifest.json" && test -s "$out/sw.js"
+          if find "$out" -type f \( -name '*.map' -o -name '.env*' -o -name '*.pem' -o -name '*.key' -o -name '*.db' -o -name '*.sqlite*' \) | grep -q .; then echo 'Unexpected private file in public build'; exit 1; fi
+          (cd "$out" && zip -qr "$RUNNER_TEMP/museum-$CHANNEL-web.zip" .)
+          unzip -tq "$RUNNER_TEMP/museum-$CHANNEL-web.zip"
+      - name: Send release to GitVerse
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          GITVERSE_USERNAME: ${{ vars.GITVERSE_USERNAME }}
+          GITVERSE_TOKEN: ${{ secrets.GITVERSE_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${GITVERSE_TOKEN:?Set the GitVerse deployment secret first}"
+          : "${GITVERSE_USERNAME:=Muzei-Rossii}"
+          export GITVERSE_USERNAME GITVERSE_TOKEN
+          if [[ "$CHANNEL" == main ]]; then repo=muzei-rossii-web; else repo=test-museum; fi
+          askpass="$RUNNER_TEMP/gitverse-askpass.sh"
+          cat > "$askpass" <<'ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' "$GITVERSE_USERNAME" ;;
+            *Password*) printf '%s\n' "$GITVERSE_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          ASKPASS
+          chmod 700 "$askpass"
+          trap 'rm -f "$askpass"' EXIT
+          export GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0
+          dest="$RUNNER_TEMP/gitverse-release"
+          git clone --single-branch --branch master "https://gitverse.ru/Muzei-Rossii/$repo.git" "$dest"
+          archive="museum-$CHANNEL-web.zip"
+          cp "$RUNNER_TEMP/$archive" "$dest/$archive"
+          mkdir -p "$dest/.gitverse/workflows"
+          sed "s/__ARCHIVE__/$archive/g" scripts/gitverse-pages-template.yaml > "$dest/.gitverse/workflows/gitverse-pages.yaml"
+          git -C "$dest" add -- "$archive" .gitverse/workflows/gitverse-pages.yaml
+          if git -C "$dest" diff --cached --quiet; then echo 'Release already present'; exit 0; fi
+          git -C "$dest" -c user.name='Museum release automation' -c user.email='museum-release@users.noreply.github.com' commit -m "Publish $CHANNEL release from ${GITHUB_SHA:0:12}"
+          git -C "$dest" push origin HEAD:master

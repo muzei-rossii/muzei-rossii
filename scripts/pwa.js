@@ -64,7 +64,8 @@ fs.writeFileSync(path.join(dir,'_headers'), '/*\n  X-Robots-Tag: noindex, nofoll
 fs.writeFileSync(path.join(dir,'_redirects'),'/* /index.html 200\n');
 const assets=walk(dir).filter(f=>!['_headers','_redirects'].includes(f)).sort();
 const hash=crypto.createHash('sha256'); for(const f of assets)hash.update(fs.readFileSync(path.join(dir,f)));
-const cache='muzei-rossii-shell-'+hash.digest('hex').slice(0,16);
+const namespace=base ? 'pages-shell:'+root+':' : 'muzei-rossii-shell-';
+const cache=namespace+hash.digest('hex').slice(0,16);
 const sw = `
 const CACHE = ${JSON.stringify(cache)};
 const ROOT = ${JSON.stringify(root)};
@@ -83,7 +84,7 @@ self.addEventListener('install', e=>e.waitUntil((async()=>{
   }
   await Promise.all(Array.from({length:6},fill));
 })()));
-self.addEventListener('activate', e=>e.waitUntil((async()=>{for(const k of await caches.keys())if((k.startsWith('test-museum-shell-')||k.startsWith('muzei-rossii-shell-'))&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
+self.addEventListener('activate', e=>e.waitUntil((async()=>{for(const k of await caches.keys())if((k.startsWith(${JSON.stringify(namespace)})||(ROOT==='/'&&k.startsWith('test-museum-shell-')))&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
 self.addEventListener('fetch', e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.origin!==self.location.origin||!u.pathname.startsWith(ROOT))return;
@@ -104,3 +105,4 @@ self.addEventListener('fetch', e=>{
 `;
 fs.writeFileSync(path.join(dir,'sw.js'),sw);
 console.log('PWA',name,cache,assets.length,'assets');
+

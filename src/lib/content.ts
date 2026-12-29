@@ -1,3 +1,4 @@
+import { pagesBase, storagePrefix } from './web-base';
 // Загрузка музеев. Приложение пустое: каталог и папки музеев лежат отдельно
 // (сейчас на GitHub Pages, потом на своём сервере) и подгружаются из интернета.
 //
@@ -17,7 +18,7 @@ import { Catalog, Pack, Photo } from '@/data/types';
 
 import { isCatalog, isPack } from '@/data/validate';
 
-const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : '';
+const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin + pagesBase : '';
 export const CONTENT_URL = String(Constants.expoConfig?.extra?.contentUrl || (webOrigin ? webOrigin + '/content' : '')).replace(/\/$/, '');
 export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl || webOrigin || 'https://test-museum-rossii.netlify.app').replace(/\/$/, '');
 
@@ -58,7 +59,7 @@ function cacheDir() {
 async function cacheRead<T>(name: string): Promise<T | null> {
   try {
     if (isWeb) {
-      const raw = globalThis.localStorage?.getItem(`test-museum/content/${name}`);
+      const raw = globalThis.localStorage?.getItem(`${storagePrefix}/content/${name}`);
       return raw ? (JSON.parse(raw) as T) : null;
     }
     const f = new File(cacheDir(), name);
@@ -72,7 +73,7 @@ function cacheWrite(name: string, data: unknown) {
   try {
     const raw = JSON.stringify(data);
     if (isWeb) {
-      globalThis.localStorage?.setItem(`test-museum/content/${name}`, raw);
+      globalThis.localStorage?.setItem(`${storagePrefix}/content/${name}`, raw);
       return;
     }
     const f = new File(cacheDir(), name);
@@ -119,12 +120,12 @@ function packDirs(id: string): Directory[] {
 }
 
 export function isDownloaded(id: string) {
-  if (isWeb) {try{return !!globalThis.localStorage?.getItem(`test-museum/download/${id}`);}catch{return false;}}
+  if (isWeb) {try{return !!globalThis.localStorage?.getItem(`${storagePrefix}/download/${id}`);}catch{return false;}}
   return packDirs(id).some((d) => new File(d, 'pack.json').exists);
 }
 
 async function readDownloaded(id: string): Promise<Pack | null> {
-  if (isWeb) {try {const data=JSON.parse(globalThis.localStorage?.getItem(`test-museum/download/${id}`)??'null'); return isPack(data,id)?data:null;}catch{return null;}}
+  if (isWeb) {try {const data=JSON.parse(globalThis.localStorage?.getItem(`${storagePrefix}/download/${id}`)??'null'); return isPack(data,id)?data:null;}catch{return null;}}
   for (const dir of packDirs(id)) {
     try {
       const file = new File(dir, 'pack.json');
@@ -185,7 +186,7 @@ export async function downloadPack(id: string, onProgress?: (done: number, total
     if(isWeb){
       const raw=JSON.stringify(pack);
       // Web downloads preserve texts, not remote audio/photos.
-      globalThis.localStorage.setItem(`test-museum/download/${id}`,raw);
+      globalThis.localStorage.setItem(`${storagePrefix}/download/${id}`,raw);
       onProgress?.(1,1);return {version:pack.version,bytes:new TextEncoder().encode(raw).length};
     }
     const root = museumDir(id);
@@ -249,7 +250,7 @@ export async function downloadPack(id: string, onProgress?: (done: number, total
 }
 
 export function removePack(id: string) {
-  if (isWeb) {globalThis.localStorage?.removeItem(`test-museum/download/${id}`);return;}
+  if (isWeb) {globalThis.localStorage?.removeItem(`${storagePrefix}/download/${id}`);return;}
   if (downloading.has(id)) throw new Error('Дождитесь окончания загрузки');
   const dir = museumDir(id);
   if (dir.exists) dir.delete();
@@ -324,7 +325,7 @@ export function usePack(id?: string) {
 export async function clearContentCache(ids:string[]) {
   if(downloading.size)throw new Error('Дождитесь загрузки музея');
   for(const id of ids)removePack(id);
-  if(isWeb){const keys=Object.keys(globalThis.localStorage??{});for(const key of keys)if(key.startsWith('test-museum/content/')||key.startsWith('test-museum/download/'))globalThis.localStorage.removeItem(key);}
+  if(isWeb){const keys=Object.keys(globalThis.localStorage??{});for(const key of keys)if(key.startsWith(storagePrefix + '/content/')||key.startsWith(storagePrefix + '/download/'))globalThis.localStorage.removeItem(key);}
   else{try{const d=cacheDir();if(d.exists)d.delete();}catch{};await Image.clearDiskCache().catch(()=>false);await Image.clearMemoryCache().catch(()=>false);}
   packMemo.clear();catalogMemo=null;catalogFetchedAt=0;
 }
