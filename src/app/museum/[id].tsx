@@ -37,6 +37,7 @@ import { downloadPack, forgetPack, formatBytes, removePack, SITE_URL, useCatalog
 import { formatDistance, openRoute, useGeo, withDistance } from '@/lib/geo';
 import { audioguides, today, tourById } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
+import type { PackMuseum, CatalogMuseum } from '@/data/types';
 import { radius } from '@/theme';
 import { hasActiveThread, isThreadObject } from '@/lib/thread';
 
@@ -47,7 +48,7 @@ export default function MuseumScreen() {
   const { id, here, offline: showOffline } = useLocalSearchParams<{ id: string; here?: string; offline?:string }>();
   const { state, addStamp, set, setDownload, toggleFavorite } = useStore();
   const marked=state.journal.some(j=>j.kind==='visit'&&j.mid===id&&j.date===new Date().toLocaleDateString('ru-RU'));
-  const passport=<Card style={{marginVertical:12}}><Row icon={Frame} last title={marked?'Сегодня в паспорте · открыть':'Отметить посещение'} sub="Личная отметка · без подтверждения музеем" onPress={()=>{if(!marked)addStamp(id,'visit','Посещение');router.push('/collection/passport')}}/></Card>;
+  const passport=<Card style={{marginVertical:12}}><Row icon={Frame} last title={marked?'Личная отметка в паспорте':'Отметить посещение'} sub="Самостоятельная отметка. Для подтверждённого визита нужен QR или код сотрудника." onPress={()=>{if(!marked)addStamp(id,'visit','Посещение');router.push('/collection/passport')}}/></Card>;
   const { catalog, reload: reloadCatalog } = useCatalog();
   const { geo } = useGeo(state.useLocation);
   const entry = catalog ? withDistance(catalog.museums, geo).find((m) => m.id === id) : undefined;
@@ -71,7 +72,7 @@ export default function MuseumScreen() {
   const heroHeight=width>=700?330:Math.min(300,width*.68);
   const hero = (
     <View style={{ height: heroHeight, overflow:"hidden", backgroundColor: c.photo }}>
-      <Reveal zoom><MuseumCover id={id} photo={pack?.museum.cover} height={heroHeight} large /></Reveal>
+      <Reveal zoom><MuseumCover id={id} photo={pack?.museum.cover??entry?.cover} height={heroHeight} large /></Reveal>
       <View pointerEvents="none" style={{position:'absolute',left:0,right:0,bottom:0,top:0}}>
        <View style={{flex:1,justifyContent:'flex-end',paddingHorizontal:20,paddingBottom:30}}>
         <T v="name" color="#FFFFFF" style={{fontSize:width>=700?44:name.length>35?24:32,lineHeight:width>=700?49:name.length>35?28:36,letterSpacing:-1}}>{name}</T>
@@ -99,14 +100,11 @@ export default function MuseumScreen() {
         <ScrollViewWithHero hero={hero}>
           
           <MuseumAddress address={entry.address} detail={entry.dist!=null?formatDistance(entry.dist):undefined} onRoute={()=>openRoute(entry.lat,entry.lon)}/>
-          {entry.about ? (
-            <T v="body" color={c.text2} style={{ marginTop: 12 }}>
-              {entry.about}
-            </T>
-          ) : null}
+          <VisitInfo museum={entry} expanded={more} onToggle={()=>setMore(!more)}/>
           <EmptyState icon={Info} title="У музея пока нет гида" text="Покажем адрес и маршрут. Гиды подключаем по очереди." />
-          <Card style={{marginBottom:12}}><Row icon={Frame} title="Выставки" onPress={()=>router.push(`/exhibitions?museumId=${id}`)} last/></Card>
+          {!!entry.exhibitions?.length&&<Card style={{marginBottom:12}}><Row icon={Frame} title="Выставки" onPress={()=>router.push(`/exhibitions?museumId=${id}`)} last/></Card>}
           <PlanButton id={id}/>
+        <T v="caption" color={c.muted}>Планы - будущие визиты. Сердечко - сохранить в избранное.</T>
         {passport}
         </ScrollViewWithHero>
         {actions}
@@ -179,34 +177,28 @@ export default function MuseumScreen() {
     ]);
   };
 
-  const statusLine = [m.district, entry?.dist != null ? formatDistance(entry.dist) : null, m.hours].filter(Boolean).join(' · ');
+  const statusLine = [m.district, entry?.dist != null ? formatDistance(entry.dist) : null].filter(Boolean).join(' · ');
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollViewWithHero hero={hero}>
         
         <MuseumAddress address={m.address} detail={statusLine} onRoute={()=>openRoute(m.lat,m.lon)}/>
+        <VisitInfo museum={m} expanded={more} onToggle={()=>setMore(!more)}/>
         {progress && progTour && progTour.stops[progress.index] && <Card style={{marginTop:8,flexDirection:'row',gap:10,alignItems:'center'}} onPress={()=>router.push(`/exhibit/${id}/${progTour.stops[progress.index]}?tour=${progTour.id}&i=${progress.index}`)}><View style={{flex:1}}><T v="caption" color={c.muted}>Продолжить экскурсию</T><T v="strong">{progTour.title} · {progress.index+1} из {progTour.stops.length}</T></View><ChevronRight color={c.text}/></Card>}
         <View style={{gap:10,marginTop:12}}>
-          {!!pack.tours.length && <Btn title={progTour && progress && progTour.stops[progress.index] ? 'Выбрать другую экскурсию' : 'Выбрать экскурсию'} icon={Headphones} onPress={()=>router.push(`/tours/${id}`)} />}
-          <Btn kind="dark" icon={ScanQrCode} title="Найти экспонат" sub="Номер, QR-код или фото" onPress={()=>{set({lastMuseum:id});router.push(`/find/${id}`);}}/>
+          {pack.tours.some(t=>!!tourById(pack,t.id)) && <Btn title={progTour && progress && progTour.stops[progress.index] ? 'Выбрать другую экскурсию' : 'Выбрать экскурсию'} icon={Headphones} onPress={()=>router.push(`/tours/${id}`)} />}
+          <Btn kind="dark" icon={ScanQrCode} title="Самостоятельный осмотр" sub="Каталог, номер, QR-код, фото" onPress={()=>{set({lastMuseum:id});router.push(`/find/${id}`);}}/>
         </View>
         {pack.exhibits.some(isThreadObject)&&<ThreadFeature resume={hasActiveThread(pack,state.threads[id])} onPress={()=>router.push(`/threads/${id}`)}/>}
-        <Card style={{marginTop:12}}>
-          <Row icon={LayoutGrid} title="Каталог экспонатов" onPress={()=>router.push(`/gallery/${id}`)}/>
-          <Row last icon={Frame} title="Выставки" onPress={()=>router.push(`/exhibitions?museumId=${id}`)}/>
-        </Card>
+        {!!exhibitions.length&&<Card style={{marginTop:12}}><Row last icon={Frame} title="Выставки" onPress={()=>router.push(`/exhibitions?museumId=${id}`)}/></Card>}
         <View style={{flexDirection:'row',gap:6,marginTop:12}}>
           <QuickAction icon={Download} title={offline?'Скачано':'Скачать'} onPress={()=>setOfflineOpen(!offlineOpen)}/>
           {guide&&<QuickAction icon={Users} title="Живой гид" onPress={()=>router.push(`/guide/${id}`)}/>}
-          <QuickAction icon={Info} title="О музее" onPress={()=>setMore(!more)}/>
-        </View>
-        {offlineOpen&&<Card style={{marginTop:8,gap:10}}><T v="h3">{offline?(Platform.OS==='web'?'Тексты скачаны':'Музей скачан'):'Читать без интернета'}</T><T color={c.muted}>{offline?('Версия '+pack.version+(Platform.OS==='web'?' · фото и внешнее аудио требуют интернет.':'')):('Тексты доступны без интернета · '+(formatBytes(entry?.packBytes)||'меньше 1 МБ'))}</T>{offline?<><Btn title={updateAvailable?'Обновить':'Проверить обновления'} kind="dark" loading={!!dl} onPress={updateAvailable?startDownload:reloadCatalog}/><Btn title="Удалить скачанные данные" kind="dark" onPress={remove}/></>:<Btn title={dl||'Скачать'} loading={!!dl} onPress={startDownload}/>}</Card>}
-        {more&&<Card style={{marginTop:8,gap:10}}>{m.about&&<T color={c.text2}>{m.about}</T>}
 
-          {m.ticketsUrl&&<Row icon={ExternalLink} title="Билеты" onPress={()=>Linking.openURL(m.ticketsUrl!)}/>}
-          {m.site&&<Row icon={ExternalLink} title="Сайт музея" onPress={()=>Linking.openURL(m.site!)}/>}
-        </Card>}
+        </View>
+        {offlineOpen&&<Card style={{marginTop:8,gap:10}}><T v="h3">{offline?(Platform.OS==='web'?'Тексты скачаны':'Музей скачан'):'Читать без интернета'}</T><T color={c.muted}>{offline?('Версия '+pack.version+(Platform.OS==='web'?' · фото и внешнее аудио требуют интернет.':'')):(Platform.OS==='web'?'Без интернета: тексты и каталог. Фото и записи музея могут требовать связь.':'Будут сохранены тексты и медиа, которые музей добавил в пакет.')+' · '+(formatBytes(entry?.packBytes)||'размер уточняется')}</T>{offline?<><Btn title={updateAvailable?'Обновить':'Проверить обновления'} kind="dark" loading={!!dl} onPress={updateAvailable?startDownload:reloadCatalog}/><Btn title="Удалить скачанные данные" kind="dark" onPress={remove}/></>:<Btn title={dl||'Скачать'} loading={!!dl} onPress={startDownload}/>}</Card>}
+        
         <PlanButton id={id}/>
         {passport}
         {pack.exhibits.some((e) => e.draft) && (
@@ -221,6 +213,16 @@ export default function MuseumScreen() {
   );
 }
 
+function VisitInfo({museum,expanded,onToggle}:{museum:PackMuseum|CatalogMuseum;expanded:boolean;onToggle:()=>void}){
+ const c=useColors();
+ const fields=[['Режим работы',museum.hours],['Стоимость посещения',museum.price],['Правила посещения и пропускной режим',museum.access],['Доступность',museum.accessibility],['Контакты',museum.phone],['Дополнительная информация',museum.note]] as const;
+ return <View style={{marginBottom:8}}>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={onToggle} style={{minHeight:50,flexDirection:'row',alignItems:'center',gap:9,borderBottomWidth:1,borderColor:c.line}}>
+   <Info size={19} color={c.text}/><View style={{flex:1,gap:3}}><T v="strong">Режим работы и правила посещения</T><T v="small" color={c.muted}>{museum.hours||'Режим работы уточняется'}{museum.access?' · Есть особые условия':''}</T></View><ChevronRight size={19} color={c.muted} style={{transform:[{rotate:expanded?'90deg':'0deg'}]}}/>
+  </Pressable>
+  {expanded&&<Card style={{marginTop:8,gap:10}}>{fields.map(([label,value])=><View key={label} style={{gap:3}}><T v="strong">{label}</T><T color={c.text2}>{value||'Музей пока не предоставил сведения'}</T></View>)}{museum.about&&<T color={c.text2}>{museum.about}</T>}{museum.phone&&<Row icon={Users} title="Позвонить в музей" onPress={()=>Linking.openURL('tel:'+museum.phone!.replace(/[^+0-9]/g,'')).catch(()=>{})}/>}{museum.ticketsUrl&&<Row icon={ExternalLink} title="Билеты и запись" onPress={()=>Linking.openURL(museum.ticketsUrl!).catch(()=>{})}/>} {museum.site&&<Row last icon={ExternalLink} title="Сайт музея" onPress={()=>Linking.openURL(museum.site!).catch(()=>{})}/>}</Card>}
+ </View>;
+}
 // Address is informational, with a single, clearly labelled route action.
 function MuseumAddress({address,detail,onRoute}:{address?:string;detail?:string;onRoute:()=>void}){
  const c=useColors();

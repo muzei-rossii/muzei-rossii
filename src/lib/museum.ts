@@ -1,4 +1,4 @@
-import { Exhibit, Level, Pack, Tour } from '@/data/types';
+import type { Exhibit, Level, Pack, Tour } from '@/data/types';
 
 // Текст нужного уровня. Если музей его не сделал, берём ближайший.
 export function exhibitText(e: Exhibit, level: Level) {
@@ -18,7 +18,7 @@ export function hallTitle(pack: Pack, hallId?: string) {
 }
 
 export function exhibitMeta(pack: Pack, e: Exhibit) {
-  return [`№ ${e.id}`, hallTitle(pack, e.hall), e.year].filter(Boolean).join(' · ');
+  return [e.visitKind==='story'?'Историческая справка':e.visitKind==='external'?'Объект вне экспозиции':/^e-[0-9a-f]{8}-[0-9a-f]{3}$/i.test(e.id)?'Экспонат':'№ '+e.id, e.available===false?'Временно недоступен':undefined, hallTitle(pack, e.hall), e.year].filter(Boolean).join(' · ');
 }
 
 export function exhibitById(pack: Pack, id: string) {
@@ -31,7 +31,10 @@ export function tourById(pack: Pack, id?: string) {
     if(['15','30','60'].includes(minutes)&&['long','kid','short'].includes(level)&&[.75,1,1.25,1.5,2].includes(+speed))
       return timed(pack,+minutes,level as Level,+speed);
   }
-  return id ? pack.tours.find((t) => t.id === id) : undefined;
+  const tour=id ? pack.tours.find(t=>t.id===id) : undefined;
+  if(!tour)return;
+  const stops=tour.stops.filter(s=>pack.exhibits.some(e=>e.id===s&&e.available!==false));
+  return stops.length?{...tour,stops}:undefined;
 }
 
 export function tourMinutesLeft(t: Tour, index: number) {
@@ -63,7 +66,7 @@ export const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').trim();
 export function timed(pack:Pack,minutes:number,level:Level,speed:number):Tour|undefined {
  const base=pack.tours.find(t=>t.kind==='overview')||pack.tours[0];
  if(!base)return;
- const items=base.stops.map(id=>exhibitById(pack,id)).filter((e):e is Exhibit=>!!e);
+ const items=base.stops.map(id=>exhibitById(pack,id)).filter((e):e is Exhibit=>!!e&&e.available!==false);
  const selected=new Set<number>();
  let used=0;
  const order=items.map((_,i)=>i);

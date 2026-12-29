@@ -22,7 +22,7 @@ export default function Profile() {
   const confirm=(title:string,action:()=>void)=>Platform.OS==='web'?(globalThis.confirm(title)&&action()):Alert.alert(title,'Действие нельзя отменить.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:action}]);
   const erase=async()=>{try{player.close();await clearContentCache(Object.keys(state.downloads));forgetLocation();resetLocal();}catch{if(Platform.OS==='web')globalThis.alert('Не удалось удалить локальные данные. Завершите скачивание и попробуйте ещё раз.');else Alert.alert('Не удалось удалить данные');}};
   return <TopScroll style={{flex:1,backgroundColor:c.bg}} contentContainerStyle={{paddingTop:insets.top+12,paddingHorizontal:20,paddingBottom:24,width:'100%',maxWidth:720,alignSelf:'center'}}>
-    <Edition title="Профиль" kind="profile" detail="Гостевой режим · данные на этом устройстве"/>
+    <Edition title="Настройки" kind="profile" detail="Без регистрации · данные на этом устройстве"/>
 
     {storageUnavailable && <Card><T v="strong">Временный режим</T><T v="small">Не удалось прочитать профиль. Старые данные не изменены. Перезапустите приложение, чтобы снова открыть их. Новые изменения пока не сохраняются.</T></Card>}
     <Section title="Экскурсии"/>
@@ -48,8 +48,8 @@ export default function Profile() {
     <Section title="Поддержка"/><Card><Row title="Сообщить об ошибке или задать вопрос" onPress={()=>router.push('/support')} last/></Card>
     <AppUpdate/>
     <Section title="О приложении"/>
-    <Card><Row icon={Info} title="Музеи России" sub={`Версия ${Constants.expoConfig?.version??'0.9.0'} · 29.12.2026`} onPress={()=>setAbout(!about)} last/>
-      {about && <T v="small" color={c.muted}>Данные: {source==='network'?'из интернета':source==='cache'?'сохранённые на устройстве':'встроенные'}{'\n'}Версия сборки: {Constants.expoConfig?.version??'0.9.0'}</T>}
+    <Card><Row icon={Info} title="Музеи России" sub={`Версия ${Constants.expoConfig?.version??'0.9.1'} · 30.12.2026`} onPress={()=>setAbout(!about)} last/>
+      {about && <T v="small" color={c.muted}>Данные: {source==='network'?'из интернета':source==='cache'?'сохранённые на устройстве':'встроенные'}{'\n'}Версия сборки: {Constants.expoConfig?.version??'0.9.1'}</T>}
     </Card>
   </TopScroll>;
 }

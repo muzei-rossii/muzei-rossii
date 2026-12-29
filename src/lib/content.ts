@@ -159,6 +159,8 @@ export async function loadPack(id: string): Promise<{ data: Pack; source: Source
 }
 
 // Адрес фото: из интернета или из скачанной папки
+export function recordingUri(museumId:string,src?:string):string|undefined {return src?photoUri(museumId,{src}):undefined;}
+
 export function photoUri(museumId: string, p?: Photo) {
   if (!p) return undefined;
   if (/^(https|file|content):/.test(p.src)) return p.src;

@@ -52,6 +52,7 @@ export default function Museums() {
     <Screen header={<Header title={state.city} right={<IconBtn icon={MapIcon} label="Карта музеев" onPress={()=>router.push('/map?from=list')}/>}/>} footer={<MiniPlayerDock />}>
       <Edition title="Музеи" kind="search" detail=""/>
       <View style={{ marginTop: 14 }}>
+        <T v="small" color={c.muted}>Поиск только по выбранному городу. Смените город, чтобы искать в другом.</T>
         <SearchField value={q} onChange={setQ} placeholder="Музей или экспонат" autoFocus={focus === '1'} />
       </View>
       {cities.length > 1 && (
@@ -76,7 +77,7 @@ export default function Museums() {
               <Row
                 key={`${e.museum.id}/${e.id}`}
                 title={e.title}
-                sub={`№ ${e.id} · ${e.museum.name}`}
+                sub={[e.available===false?'Временно недоступен':e.visitKind==='story'?'Историческая справка':e.visitKind==='external'?'Объект вне экспозиции':/^\d+$/.test(e.id)?'№ '+e.id:null,e.museum.name].filter(Boolean).join(' · ')}
                 thumb={<Thumb museumId={e.museum.id} label={`№ ${e.id}`} />}
                 onPress={() => router.push(`/exhibit/${e.museum.id}/${e.id}`)}
                 last={i === exhibits.length - 1}
@@ -95,8 +96,8 @@ export default function Museums() {
           <Row
             key={m.id}
             title={m.name}
-            sub={[m.district,m.dist!=null?formatDistance(m.dist):null,m.connected?audioguides(m.tours??1):null].filter(Boolean).join(' · ')}
-            thumb={<View style={{width:70,borderRadius:15,overflow:"hidden"}}><MuseumCover id={m.id} height={76} compactCredit/></View>}
+            sub={[m.district,m.dist!=null?formatDistance(m.dist):null,m.connected?audioguides(m.tours??0):'Гид пока не подключён'].filter(Boolean).join(' · ')}
+            thumb={<View style={{width:70,borderRadius:15,overflow:"hidden"}}><MuseumCover id={m.id} photo={m.cover} height={76} compactCredit/></View>}
             onPress={() => router.push(`/museum/${m.id}`)}
             last={i === list.length - 1}
           />

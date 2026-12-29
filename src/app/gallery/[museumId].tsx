@@ -9,7 +9,7 @@ import { Btn, Chips, Header, Screen, SearchField, T, Thumb } from '@/components/
 import { ChevronRight, Landmark } from "lucide-react-native";
 import { Exhibit } from '@/data/types';
 import { usePack } from '@/lib/content';
-import { hallTitle } from '@/lib/museum';
+import { hallTitle, exhibitMeta } from '@/lib/museum';
 import { useColors } from '@/lib/store';
 
 // «Просто смотреть»: все экспонаты музея без экскурсии
@@ -50,12 +50,12 @@ export default function Gallery() {
       <View style={{flexDirection:width>=720?'row':'column',flexWrap:'wrap',gap:10}}>
        {list.map(e=><Pressable key={e.id} accessibilityRole="button" onPress={()=>router.push(`/exhibit/${museumId}/${e.id}`)} style={{width:width>=720?'48%':'100%',backgroundColor:c.surface,borderWidth:0,borderColor:c.line,borderRadius:20,padding:12,alignItems:'center',flexDirection:'row',gap:13,minHeight:88}}>
         {e.photos[0]?<Thumb museumId={museumId} photo={e.photos[0]} size={76} r={16}/>:<Artifact small id={e.id}/>}
-        <View style={{flex:1,gap:5}}><T v="strong">{e.title}</T><T v="small" color={c.muted}>{['№ '+e.id,hallTitle(pack,e.hall),e.year].filter(Boolean).join(' · ')}</T></View><ChevronRight size={19} color={c.muted}/>
+        <View style={{flex:1,gap:5}}><T v="strong">{e.title}</T><T v="small" color={c.muted}>{exhibitMeta(pack,e)}</T></View><ChevronRight size={19} color={c.muted}/>
        </Pressable>)}
       </View>
       {list.length === 0 && (
         <T v="body" color={c.muted} style={{ marginTop: 20 }}>
-          Ничего не нашли. Номер написан на табличке рядом с экспонатом.
+          Ничего не нашли. Попробуйте название, номер или выберите другой зал.
         </T>
       )}
     </Screen>

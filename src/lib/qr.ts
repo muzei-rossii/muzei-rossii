@@ -1,6 +1,10 @@
-const APPROVED_SITES=['https://muzei-rossii.netlify.app','https://test-museum-rossii.netlify.app','https://muzei-rossii.gitverse.site/test-museum','https://muzei-rossii.gitverse.site/muzei-rossii-web'];
+const APPROVED_SITES=['https://ros-muzei.ru','https://muzei-rossii.netlify.app','https://test-museum-rossii.netlify.app','https://muzei-rossii.gitverse.site/test-museum','https://muzei-rossii.gitverse.site/muzei-rossii-web'];
 const LEGACY='https://muzei-rossii.github.io/muzei-rossii';
 export const validId=(s:unknown):s is string=>typeof s==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(s)&&!['constructor','prototype','__proto__'].includes(s.toLowerCase());
+export function parseManualId(value:string):string|null {
+ const code=value.trim().replace(/^№\s*/, '');
+ return validId(code)?code:null;
+}
 export function parseCode(data: string, siteUrl = LEGACY): { museumId?: string; exhibitId?: string } | null {
   if(typeof data!=='string'||data.length>512)return null;
   const value=data.trim();

@@ -3,6 +3,7 @@ import { useStore } from '@/lib/store';
 import voices from '@/data/voice.json';
 import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
+import {createAudioPlayer,setAudioModeAsync,type AudioPlayer} from 'expo-audio';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 // Общий плеер приложения. Пока рассказ читает голос телефона (работает без интернета).
@@ -17,6 +18,7 @@ export type Track = {
   title: string;
   subtitle: string; // «Музей телевидения · 5 из 12»
   text: string;
+  audioUri?:string; // запись музея на выбранном языке/уровне
   route: string; // куда вести при нажатии на мини-плеер
 };
 
@@ -80,8 +82,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const audio=useRef<HTMLAudioElement|null>(null);
-  useEffect(()=>{if(audio.current)audio.current.playbackRate=rate},[rate]);
+  const nativeAudio=useRef<AudioPlayer|null>(null);
+  const nativeSubscription=useRef<{remove:()=>void}|null>(null);
+  useEffect(()=>{if(audio.current)audio.current.playbackRate=rate;if(nativeAudio.current)try{nativeAudio.current.setPlaybackRate(rate)}catch{}},[rate]);
   const release=useCallback(()=>{
+    const native=nativeAudio.current;nativeAudio.current=null;nativeSubscription.current?.remove();nativeSubscription.current=null;
+    if(native){try{native.pause();native.remove()}catch{}}
     const a=audio.current;
     if(!a)return;
     audio.current=null;
@@ -104,14 +110,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setTrack(t);
       setPlaying(true);
       release();
-      setIndex(0);setTiming(null);
-      const found=t.museumId==='tv'&&Object.entries(voices).find(([key,v])=>key.startsWith(t.exhibitId+'-')&&v.text===t.text);
-      if(Platform.OS==='web'&&found&&typeof Audio!=='undefined'){
-        const [file,v]=found;
-        const a=new Audio(pagesBase + '/voice/'+file+'.mp3');
+      setIndex(t.audioUri?-1:0);setTiming(null);
+      const found=t.museumId==='tv'?Object.entries(voices).find(([key,v])=>key.startsWith(t.exhibitId+'-')&&v.text===t.text):undefined;
+      if(Platform.OS==='web'&&(t.audioUri||found)&&typeof Audio!=='undefined'){
+        const file=t.audioUri||found![0];
+        const marks=t.audioUri?undefined:found?.[1].marks;
+        const a=new Audio(t.audioUri||pagesBase + '/voice/'+file+'.mp3');
         audio.current=a;
         const sid=session.current;
-        let saved=state.audioPlace?.file===file?state.audioPlace.seconds:0;
+        let saved=state.audioPlace?.file===file?(state.audioPlace?.seconds??0):0;
         const updateTiming=()=>{if(audio.current===a&&Number.isFinite(a.duration)&&a.duration>0)setTiming({current:a.currentTime,total:a.duration})};
         a.onloadedmetadata=()=>{if(saved>0&&saved<a.duration-1)a.currentTime=saved;updateTiming()};
         const remember=()=>{if(audio.current===a&&!a.ended&&a.currentTime>0){
@@ -121,7 +128,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const resume=()=>{void a.play().catch(()=>{if(audio.current===a)setPlaying(false)})};
         a.onplay=()=>{if(audio.current===a)setPlaying(true)};
         a.onpause=()=>{remember();if(audio.current===a)setPlaying(false)};
-        a.ontimeupdate=()=>{updateTiming();if(Math.abs(a.currentTime-saved)>4)remember();if(audio.current===a&&!a.ended)setIndex(Math.max(0,v.marks.filter(m=>m<=a.currentTime).length-1))};
+        a.ontimeupdate=()=>{updateTiming();if(Math.abs(a.currentTime-saved)>4)remember();if(audio.current===a&&!a.ended&&marks)setIndex(Math.max(0,marks.filter(m=>m<=a.currentTime).length-1))};
         a.onended=()=>{if(audio.current===a){updateTiming();set({audioPlace:undefined});setIndex(parts.current.length);setPlaying(false);markSeen(t.key);onEnd.current?.()}};
         a.onerror=()=>{if(audio.current===a){release();setTiming(null);setPlaying(true);speakFrom(0,sid,rateRef.current)}};
         if(navigator.mediaSession){
@@ -137,6 +144,29 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
         resume();return;
       }
+      if(Platform.OS!=='web'&&t.audioUri){
+        const sid=session.current,uri=t.audioUri;
+        const fallback=()=>{if(sid!==session.current)return;release();setTiming(null);setPlaying(true);speakFrom(0,sid,rateRef.current)};
+        void setAudioModeAsync({playsInSilentMode:true,allowsRecording:false,shouldPlayInBackground:false}).then(()=>{
+          if(sid!==session.current)return;
+          const a=createAudioPlayer({uri},{updateInterval:400});
+          nativeAudio.current=a;
+          let saved=state.audioPlace?.file===uri?state.audioPlace.seconds:0,restored=false,finished=false;
+          nativeSubscription.current=a.addListener('playbackStatusUpdate',status=>{
+            if(nativeAudio.current!==a||sid!==session.current)return;
+            if(status.error){fallback();return}
+            if(status.isLoaded&&Number.isFinite(status.duration)&&status.duration>0){
+              if(!restored){restored=true;if(saved>0&&saved<status.duration-1)void a.seekTo(saved).catch(()=>{})}
+              setTiming({current:status.currentTime,total:status.duration});
+              if(Math.abs(status.currentTime-saved)>4&&!status.didJustFinish){saved=status.currentTime;set({audioPlace:{file:uri,seconds:saved}})}
+            }
+            if(!status.isBuffering)setPlaying(status.playing);
+            if(status.didJustFinish&&!finished){finished=true;setPlaying(false);set({audioPlace:undefined});setIndex(parts.current.length);markSeen(t.key);onEnd.current?.()}
+            else if(status.playing)finished=false;
+          });
+          a.setPlaybackRate(rateRef.current);a.play();
+        }).catch(fallback);return;
+      }
       speakFrom(0, session.current, rate);
     },
     [rate, speakFrom,release,state.audioPlace,set,markSeen]
@@ -144,6 +174,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const toggle = useCallback(() => {
     if (!track) return;
+    const native=nativeAudio.current;if(native){try{if(native.playing){native.pause();setPlaying(false)}else{if(native.duration>0&&native.currentTime>=native.duration-.1)void native.seekTo(0).catch(()=>{});native.play();setPlaying(true)}}catch{setPlaying(false)}return;}
     const a=audio.current;
     if(a){if(a.paused){if(a.ended)a.currentTime=0;void a.play().catch(()=>setPlaying(false));}else a.pause();return;}
     if (playing) {
@@ -151,11 +182,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       Speech.stop();
       setPlaying(false);
     } else {
+      if(track.audioUri&&Platform.OS!=='web'&&index<0){play(track);return;}
       session.current += 1;
       setPlaying(true);
-      speakFrom(index >= parts.current.length ? 0 : index, session.current, rate);
+      speakFrom(index >= parts.current.length ? 0 : Math.max(0,index), session.current, rate);
     }
-  }, [track, playing, index, rate, speakFrom]);
+  }, [track, playing, index, rate, speakFrom,play]);
 
   const close = useCallback(() => {
     session.current += 1;
@@ -174,8 +206,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const seek=useCallback((delta:number)=>{
     const a=audio.current;
     if(a&&isFinite(a.duration))a.currentTime=Math.min(a.duration,Math.max(0,a.currentTime+delta));
+    const native=nativeAudio.current;if(native&&Number.isFinite(native.duration)&&native.duration>0)void native.seekTo(Math.min(native.duration,Math.max(0,native.currentTime+delta))).catch(()=>{});
   },[]);
-  const canSeek=!!audio.current;
+  const canSeek=!!(audio.current||nativeAudio.current)&&!!timing;
   const value = useMemo(
     () => ({ seek,canSeek,track, playing, progress, timing, sentenceIndex:index, rate, play, toggle, close, setRate, onEnd }),
     [seek,canSeek,track, playing, progress, timing,index, rate, play, toggle, close, setRate]

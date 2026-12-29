@@ -2,7 +2,7 @@
   "expo": {
     "name": "Test Museum",
     "slug": "muzei-rossii-lab",
-    "version": "0.9.0",
+    "version": "0.9.1",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "muzei-lab",
@@ -11,7 +11,7 @@
     "ios": {
       "bundleIdentifier": "ru.muzeirossii.app.lab",
       "supportsTablet": true,
-      "buildNumber": "16",
+      "buildNumber": "17",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "ru.muzeirossii.app.lab",
-      "versionCode": 1016,
+      "versionCode": 1017,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -75,6 +75,15 @@
           "photosPermission": "Выберите фотографию экспоната для Нити истории.",
           "cameraPermission": "Сделайте фотографию экспоната для Нити истории.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
         }
       ]
     ],

@@ -13,7 +13,7 @@ const ICONS: Record<string, { icon: LucideIcon; title: string }> = {
   home: { icon: House, title: 'Главная' },
   camera: { icon: ScanQrCode, title: 'Экспонат' },
   mine: { icon: Bookmark, title: 'Мои музеи' },
-  profile: { icon: UserRound, title: 'Профиль' },
+  profile: { icon: UserRound, title: 'Настройки' },
 };
 
 // Своё нижнее меню: мини-плеер сверху, под ним 4 пункта

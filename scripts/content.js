@@ -38,6 +38,7 @@ for (const m of catalog.museums) {
   }
   const sources = [
     pack.museum.cover?.src,
+    ...pack.halls.map(h=>h.plan),
     ...pack.exhibits.flatMap((e) => [...e.photos.map((p) => p.src), ...Object.values(e.audio ?? {})]),
     ...pack.exhibitions.map((x) => x.cover?.src),
   ].filter(Boolean);
@@ -45,15 +46,16 @@ for (const m of catalog.museums) {
     if (!/^https?:/.test(src) && (!fs.existsSync(path.join(dir, src)) || !fs.statSync(path.join(dir, src)).isFile()))
       errors.push(`${m.id}: нет медиафайла ${src}`);
   }
+  Object.assign(m,pack.museum);
   m.connected = true;
   m.packVersion = pack.version;
   m.packBytes = dirSize(dir);
-  m.tours = pack.tours.length;
+  m.tours = pack.tours.filter(t=>t.stops.some(id=>pack.exhibits.some(e=>e.id===id&&e.available!==false))).length;
   m.hasKids = pack.exhibits.some((e) => e.text && e.text.kid);
   m.exhibitions = (pack.exhibitions || []).map((x) => ({ ...x }));
   if (!m.exhibitions.length) delete m.exhibitions;
   // Номера и названия экспонатов для поиска на главной, без текстов и фото
-  m.exhibits = pack.exhibits.map((e) => ({ id: e.id, title: e.title }));
+  m.exhibits = pack.exhibits.map((e) => ({ id: e.id, title: e.title, available:e.available, visitKind:e.visitKind }));
 }
 
 if (errors.length) {

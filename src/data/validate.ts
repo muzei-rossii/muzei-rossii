@@ -30,14 +30,14 @@ const exhibition = (v: unknown, local: boolean): boolean => obj(v) && title(v) &
 export function isCatalog(v: unknown): v is Catalog {
   return obj(v) && format(v.formatVersion) && str(v.updated) && unique(v.museums) &&
     v.museums.every((m) => museum(m) && bool(m.connected) && optional(m.tours, (n) => integer(n)) &&
-      optional(m.hasKids, bool) && optional(m.packVersion, (n) => integer(n, 1)) && optional(m.packBytes, (n) => integer(n)) &&
-      optional(m.exhibits, (a) => unique(a) && a.every(title)) &&
+      strings(m,['hours','phone','price','access','accessibility','note']) && optional(m.site,https) && optional(m.ticketsUrl,https) && optional(m.cover,p=>photo(p,false)) && optional(m.hasKids, bool) && optional(m.packVersion, (n) => integer(n, 1)) && optional(m.packBytes, (n) => integer(n)) &&
+      optional(m.exhibits, (a) => unique(a) && a.every(e=>title(e)&&optional(e.available,bool)&&optional(e.visitKind,k=>['object','story','external'].includes(String(k))))) &&
       optional(m.exhibitions, (a) => unique(a) && a.every((x) => exhibition(x, false))));
 }
 
 export function isPack(v: unknown, museumId: string, local = false): v is Pack {
   if (!obj(v) || !format(v.formatVersion) || !integer(v.version, 1) || !museum(v.museum) || v.museum.id !== museumId ||
-      !strings(v.museum, ['hours', 'phone', 'note']) || !optional(v.museum.site, https) || !optional(v.museum.ticketsUrl, https) || !optional(v.museum.cover, (p) => photo(p, local)) ||
+      !strings(v.museum, ['hours', 'phone', 'note','price','access','accessibility']) || !optional(v.museum.site, https) || !optional(v.museum.ticketsUrl, https) || !optional(v.museum.cover, (p) => photo(p, local)) ||
       !unique(v.halls) || !v.halls.every(h=>title(h)&&optional(h.plan,p=>media(p,local))) || !unique(v.exhibits) || !unique(v.tours) || !unique(v.exhibitions)) return false;
   const halls = new Set(v.halls.map((h) => h.id));
   const exhibits = new Set(v.exhibits.map((e) => e.id));

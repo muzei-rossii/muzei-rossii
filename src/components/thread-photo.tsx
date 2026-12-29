@@ -55,22 +55,24 @@ export function ThreadPhoto({museumId,objects,onSelect,onTheme,onCancel,variant=
  React.useEffect(()=>{
   if(Platform.OS==='android')ImagePicker.getPendingResultAsync().then(r=>{if(r&&'canceled' in r&&!r.canceled&&r.assets?.[0]?.uri&&mounted.current)void usePhoto(r.assets[0].uri);}).catch(()=>{});
  },[]);
+ const hasPhotos=objects.some(e=>e.photos.length>0);
  const suggestions=query.trim()?searchPhotoObjects(objects,query):matches.flatMap(id=>objects.filter(o=>o.id===id));
  return <View style={{gap:14}}>
-  <T v="name">Фото экспоната</T>
-  {!photo?<><T color={c.text2}>{variant==='thread'?'Сфотографируйте предмет, с которого хотите начать маршрут.':'Сфотографируйте экспонат или загрузите снимок.'}</T><Btn title="Сделать фото" kind="thread" icon={Camera} onPress={()=>choose(true)} loading={busy}/><Btn title="Загрузить из галереи" icon={ImagePlus} kind="dark" onPress={()=>choose(false)} disabled={busy}/></>:<>
+  <T v="name">{hasPhotos?'Фото экспоната':'Поиск по описанию'}</T>
+  {!hasPhotos&&<T color={c.muted}>Музей ещё не загрузил фотографии для сравнения. Найдите предмет по названию, описанию или в каталоге.</T>}
+  {hasPhotos&&(!photo?<><T color={c.text2}>{variant==='thread'?'Сфотографируйте предмет, с которого хотите начать маршрут.':'Сфотографируйте экспонат или загрузите снимок.'}</T><Btn title="Сделать фото" kind="thread" icon={Camera} onPress={()=>choose(true)} loading={busy}/><Btn title="Загрузить из галереи" icon={ImagePlus} kind="dark" onPress={()=>choose(false)} disabled={busy}/></>:<>
    <Image source={{uri:photo}} style={{width:'100%',height:216,borderRadius:16,backgroundColor:c.surface}} resizeMode="contain"/>
    <T v="small" color={c.muted}>{status}</T>
    <Btn title="Другой снимок" icon={Camera} kind="dark" onPress={()=>{generation.current++;setPhoto(undefined);setQuery('');setMatches([]);setStatus('');}}/>
-  </>}
+  </>)}
    <View style={{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:c.surface2,borderRadius:12,paddingHorizontal:12}}><Search size={20} color={c.muted}/><TextInput value={query} onChangeText={setQuery} placeholder="Например, старый телевизор" placeholderTextColor={c.muted} accessibilityLabel="Описание предмета" style={{minHeight:50,flex:1,color:c.text,fontSize:16}}/></View>
    {suggestions.length>0&&<><T v="strong">{query.trim()?'Предметы по описанию':'Похожие предметы'}</T>{suggestions.map(e=><Card key={e.id} onPress={()=>onSelect(e)} style={{flexDirection:'row',alignItems:'center',gap:12}}>{e.photos.length>0&&<Thumb museumId={museumId} photo={e.photos[0]} size={68}/>}<View style={{flex:1,gap:3}}><T v="strong">{e.title}</T>{e.year&&<T v="small" color={c.muted}>{e.year}</T>}<T v="caption" color={c.gold}>Это мой предмет</T></View></Card>)}</>}
    {query.trim()&&!suggestions.length&&<T v="small" color={c.muted}>Нет подходящих предметов по описанию.</T>}
    {onTheme&&<Btn title="Не нашёл предмет" sub="Начать маршрут по интересу без распознавания" kind="dark" onPress={()=>onTheme(query)}/>}
   <Btn title={showCatalog?'Скрыть каталог':'Выбрать предмет вручную'} kind="dark" onPress={()=>setShowCatalog(!showCatalog)}/>
-  {showCatalog&&objects.map(e=><Btn key={e.id} title={e.title} sub={'№ '+e.id} kind="dark" onPress={()=>onSelect(e)}/>)}
+  {showCatalog&&objects.map(e=><Btn key={e.id} title={e.title} sub={/^\d+$/.test(e.id)?'№ '+e.id:undefined} kind="dark" onPress={()=>onSelect(e)}/>)}
   {!!error&&<T color={c.danger}>{error}</T>}
-  <T v="caption" color={c.muted}>Снимок используется только на устройстве и не отправляется на сервер.</T>
+  {hasPhotos&&<T v="caption" color={c.muted}>Снимок используется только на устройстве и не отправляется на сервер.</T>}
   {variant==="thread"&&<Btn title="Вернуться к нитям" kind="dark" icon={X} onPress={onCancel}/>}
  </View>;
 }

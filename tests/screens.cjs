@@ -56,7 +56,7 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  if(route==='threads/tv'){
   await p.getByText('Выбрать тему',{exact:true}).first().click();
   await p.getByText('Как устроена техника',{exact:true}).first().click();
-  await p.getByText('Просмотрено, дальше',{exact:true}).first().click();
+  await p.getByText('Отметить осмотренным и продолжить',{exact:true}).first().click();
   await p.waitForTimeout(600);
   await p.screenshot({path:'screens/'+width+'-path.png'});
  }

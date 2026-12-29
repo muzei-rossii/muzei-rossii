@@ -27,11 +27,11 @@ export default function Tours() {
 
   const kids = hasKids(pack);
   const levels = LEVELS.filter((l) => l.id !== 'kid' || kids);
-  const tours = [...pack.tours].sort((a, b) => (a.kind === 'overview' ? -1 : b.kind === 'overview' ? 1 : 0));
+  const tours = pack.tours.flatMap(t=>{const available=tourById(pack,t.id);return available?[available]:[]}).sort((a, b) => (a.kind === 'overview' ? -1 : b.kind === 'overview' ? 1 : 0));
   const progress = state.progress[museumId];
 
   const start = (tourId: string) => {
-    const t = tourById(pack,tourId)!;
+    const t = tourById(pack,tourId);if(!t)return;
     const i = progress?.tourId === tourId ? Math.min(progress.index,t.stops.length-1) : 0;
     if(progress?.tourId===tourId)router.push(`/exhibit/${museumId}/${t.stops[i]}?tour=${tourId}&i=${i}`);
     else router.push(`/stops/${museumId}/${tourId}?preview=1`);
@@ -43,18 +43,18 @@ export default function Tours() {
       <Section title="Формат рассказа" style={{ marginTop: 18 }} />
       <Segmented<Level> items={levels} value={state.level === 'kid' && !kids ? 'long' : state.level} onChange={(level) => set({ level })} />
       <T v="small" color={c.muted} style={{ marginTop: 8 }}>
-        {kids ? "Выбранный формат сохранится." : "Детский формат пока недоступен."}
+        {kids ? "Формат действует для обычных экскурсий. Семейный маршрут использует детские тексты." : "Детский формат пока недоступен."}
       </T>
 
       {!!tours.length && <Card style={{marginTop:16}}>
-        <Row icon={Clock} title={byTime?'Скрыть варианты':'Подобрать по времени'} sub="15, 30 или 60 минут" last={museumId!=='tv'} onPress={()=>setByTime(!byTime)}/>
-        {museumId==='tv'&&<Row last icon={ListChecks} title="Личный маршрут" sub="По интересам · демо" onPress={()=>router.push('/demo')}/>}
+        <Row icon={Clock} title={byTime?'Скрыть варианты':'Подобрать по времени'} sub="15, 30 или 60 минут" last onPress={()=>setByTime(!byTime)}/>
+        
       </Card> }
-      {byTime&&!!pack.tours.length&&<List>{[15,30,60].map(n=>{
+      {byTime&&!!tours.length&&<List>{[15,30,60].map(n=>{
         const route=timed(pack,n,state.level,state.speechRate);
         return route && <Row key={n} icon={Clock} title={route.title} sub={(progress?.tourId===route.id?'Продолжить · ':'')+route.subtitle} onPress={()=>start(route.id)}/>
       })}</List>}
-      {!pack.tours.length&&<T>В музее пока нет маршрутов.</T>}{byTime&&<T v="small" color={c.muted} style={{marginTop:8}}>Время примерное: с учётом осмотра и переходов.</T>}
+      {!tours.length&&<T>В музее пока нет доступных маршрутов.</T>}{byTime&&<T v="small" color={c.muted} style={{marginTop:8}}>Время примерное: с учётом осмотра и переходов.</T>}
       <Section title="Готовые маршруты" />
       <View style={{ gap: 10 }}>
         {tours.map((t) => {

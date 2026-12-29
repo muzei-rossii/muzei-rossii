@@ -8,12 +8,12 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { ChevronDown, ChevronLeft, ChevronRight, Check, Heart, Image as ImageIcon, Info, List as ListIcon, Pause, Play, Share2, RotateCcw, RotateCw } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { Alert, Platform, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
+import { Alert, Linking, Platform, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Btn, EmptyState, goBack, IconBtn, FavoriteButton, T } from '@/components/ui';
 import { Photo } from '@/data/types';
-import { photoUri, prefetchPhotos, SITE_URL, usePack } from '@/lib/content';
+import { photoUri, recordingUri, prefetchPhotos, SITE_URL, usePack } from '@/lib/content';
 import { exhibitById, exhibitMeta, exhibitText, tourById } from '@/lib/museum';
 import { usePlayer } from '@/lib/player';
 import { useColors, useStore } from '@/lib/store';
@@ -43,13 +43,14 @@ export default function ExhibitScreen() {
   const setAuto=(value:boolean)=>set({autoAdvance:value});
 
   const e = pack ? exhibitById(pack, id) : undefined;
-  const tour = React.useMemo(()=>pack ? tourById(pack, tourId) : undefined,[pack,tourId]);
+  const tour = React.useMemo(()=>{const t=pack?tourById(pack,tourId):undefined;return t?.stops.includes(id)?t:undefined;},[pack,tourId,id]);
   const index = tour ? Math.max(0, tour.stops.indexOf(id)) : -1;
   const nextId = tour ? tour.stops[index + 1] : undefined;
   const next = pack && nextId ? exhibitById(pack, nextId) : undefined;
   const key = `${museumId}/${id}`;
   const level = tour?.kids ? 'kid' : state.level;
   const text = e ? exhibitText(e, level) : '';
+  const audioUri=e?recordingUri(museumId,e.audio?.[level]??(e.text.long===text?e.audio?.long:undefined)??(e.text.short===text?e.audio?.short:undefined)??(e.text.kid===text?e.audio?.kid:undefined)):undefined;
   const isCurrent = player.track?.key === key && player.track.text===e?.title+". "+text;
 
   // Отмечаем, где человек, и заранее грузим фото следующих остановок
@@ -74,6 +75,7 @@ export default function ExhibitScreen() {
       title: e.title,
       subtitle: tour ? `${pack.museum.name} · ${index + 1} из ${tour.stops.length}` : pack.museum.name,
       text: `${e.title}. ${text}`,
+      audioUri,
       route: `/exhibit/${museumId}/${id}${tour ? `?tour=${tour.id}&i=${index}` : thread==='1'?'?thread=1':''}`,
     });
 
@@ -117,7 +119,7 @@ export default function ExhibitScreen() {
   const advanceThread=()=>{markSeen(key);const active=state.threads[museumId];if(active){const option=recommendations(pack,active,{favorites:state.favorites.filter(f=>f.museumId===museumId&&f.exhibitId).map(f=>f.exhibitId!)}).find(x=>x.exhibit.id===id);if(option)set({threads:{...state.threads,[museumId]:visit(active,option)}});}player.close();router.dismissTo(`/threads/${museumId}`);};
   const playing=isCurrent&&player.playing;
   const canSeek=isCurrent&&player.canSeek;
-  const long = text.length > 320;
+  const long = text.length > 320 && level==='short';
   const shown = full || !long ? text : `${text.slice(0, 300).replace(/\s+\S*$/, '')}…`;
 
   return (
@@ -139,13 +141,16 @@ export default function ExhibitScreen() {
           <T v="caption" color={c.muted} style={{ fontSize: 14 }}>
             {exhibitMeta(pack, e)}
           </T>
+          {e.available===false&&<T color={c.danger}>Сейчас предмет недоступен для осмотра. Описание можно прочитать.</T>}
+          {e.visitKind==='story'&&<T color={c.muted}>Справка для экскурсии, не отдельный предмет в зале.</T>}
+          {e.visitKind==='external'&&<T color={c.muted}>Этот объект находится вне музейной экспозиции.</T>}
           <View style={{flexDirection:'row',alignItems:'center',gap:4,marginTop:6}}>
             <T v="name" style={{flex:1,fontSize:28,lineHeight:34}}>{e.title}</T>
             {tour&&<FavoriteButton selected={fav} onPress={favorite}/>}
             <IconBtn icon={Share2} label="Поделиться" onPress={share}/>
           </View>
           <View style={{marginTop:8,paddingVertical:12}}><T v="reading">
-            {isCurrent ? (text.match(/[^.!?…]+[.!?…]*\s*/g)||[]).map((s,i,a)=><T key={i} v="reading" color={i===player.sentenceIndex-((player.track!.text.match(/[^.!?…]+[.!?…]*\s*/g)?.length??a.length)-a.length)?c.accent:c.text}>{s}</T>) : shown}
+            {isCurrent && !audioUri ? (text.match(/[^.!?…]+[.!?…]*\s*/g)||[]).map((s,i,a)=><T key={i} v="reading" color={i===player.sentenceIndex-((player.track!.text.match(/[^.!?…]+[.!?…]*\s*/g)?.length??a.length)-a.length)?c.accent:c.text}>{s}</T>) : shown}
           </T>
           {long && !isCurrent && (
             <Pressable onPress={() => setFull(!full)} hitSlop={8}>
@@ -181,6 +186,7 @@ export default function ExhibitScreen() {
           )}
           {!inThread&&<View style={{marginTop:12}}><Btn title={studied?'Экспонат изучен':'Отметить изученным'} icon={Check} disabled={studied} kind="dark" onPress={()=>markSeen(key)}/></View>}
           {!tour&&!inThread&&e.visitKind==='object'&&(e.tags?.length??0)>0&&<ThreadFeature exhibit onPress={()=>router.push(`/threads/${museumId}?from=${id}`)}/>}
+          {audioUri&&<T v="caption" color={c.muted}>Есть запись музея. Если она не загрузится, приложение прочитает текст голосом устройства.</T>}
           {e.draft&&<T v="small" color={c.muted} style={{marginTop:14}}>Черновой текст, ждёт сверки с музеем.</T>}
         </View>
       </TopScroll>
@@ -208,7 +214,7 @@ export default function ExhibitScreen() {
               <T v="strong">Скорость {String(player.rate).replace('.',',')}×</T>
             </Pressable>
             {tour&&<Pressable accessibilityRole="switch" accessibilityLabel="Автопереход" accessibilityHint="После рассказа автоматически открыть следующую остановку" aria-checked={auto} accessibilityState={{checked:auto}} onPress={()=>setAuto(!auto)} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:44,paddingLeft:4}}>
-              <T v="caption" color={c.text}>Автопереход</T>
+              <T v="caption" color={c.text}>Автопереход {auto?'включён':'выключен'}</T>
               <View style={{width:38,height:23,borderRadius:13,backgroundColor:auto?c.accent:c.line,padding:3,justifyContent:'center',alignItems:auto?'flex-end':'flex-start'}}><View style={{width:17,height:17,borderRadius:9,backgroundColor:auto?c.onAccent:c.muted}}/></View>
             </Pressable>}
             </View>
@@ -227,9 +233,10 @@ export default function ExhibitScreen() {
             </View>
             
           </View>
-          {tour&&next&&<T v="caption" numberOfLines={1} color={c.text2}>Далее · {next.title}</T>}
+          {tour&&<T v="caption" color={c.muted}>Автопереход {auto?'включён':'выключен'}</T>}
+           {tour&&next&&<T v="caption" numberOfLines={2} color={c.text2}>Далее · {next.title}{next.visitKind==='story'?' (справка)':next.visitKind==='external'?' (объект вне музея)':''}</T>}
           {tour&&<View style={{flexDirection:'row',gap:8,paddingTop:4}}>
-            <Btn title="Назад" kind="dark" disabled={index===0} onPress={previous} style={{flex:1,minHeight:48,paddingHorizontal:5}}/>
+            <Btn title="Предыдущий" kind="dark" disabled={index===0} onPress={previous} style={{flex:1,minHeight:48,paddingHorizontal:5}}/>
             <Btn title={next?'Дальше':'Завершить'} onPress={()=>goNext(!!next&&auto&&playing)} style={{flex:1,minHeight:48,paddingHorizontal:6}}/>
           </View>}
           {inThread&&<Btn title={state.threads[museumId]?.visited.includes(id)?'К маршруту':'Продолжить нить'} kind="thread" onPress={advanceThread} style={{minHeight:48}}/>}

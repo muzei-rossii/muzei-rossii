@@ -22,12 +22,21 @@ export type CatalogMuseum = {
   lon: number;
   connected: boolean; // есть ли у музея гид в приложении
   about?: string;
+  cover?: Photo;
+  hours?: string;
+  phone?: string;
+  site?: string;
+  ticketsUrl?: string;
+  price?: string;
+  access?: string;
+  accessibility?: string;
+  note?: string;
   tours?: number;
   hasKids?: boolean;
   packVersion?: number;
   packBytes?: number; // размер для скачивания целиком
   exhibitions?: Exhibition[]; // для главной и общего списка
-  exhibits?: { id: string; title: string }[]; // для поиска «Музей или экспонат», собирается скриптом
+  exhibits?: { id: string; title: string; available?: boolean; visitKind?: Exhibit["visitKind"] }[]; // для поиска «Музей или экспонат», собирается скриптом
 };
 
 export type Catalog = {
@@ -114,6 +123,9 @@ export type PackMuseum = {
   phone?: string;
   cover?: Photo;
   note?: string;
+  price?: string;
+  access?: string;
+  accessibility?: string;
 };
 
 export type Pack = {

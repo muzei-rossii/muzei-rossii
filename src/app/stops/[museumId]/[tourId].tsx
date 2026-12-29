@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Header, Screen, T } from '@/components/ui';
 import {usePlayer} from '@/lib/player';
 import { usePack } from '@/lib/content';
-import { exhibitById, hallTitle, tourById, tourMinutesLeft } from '@/lib/museum';
+import { exhibitById, exhibitMeta, hallTitle, tourById, tourMinutesLeft } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
 
 export default function Stops() {
@@ -63,7 +63,7 @@ export default function Stops() {
                   {e?.title ?? `№ ${sid}`}
                 </T>
                 <T v="small" color={c.muted} style={{ marginTop: 2 }}>
-                  {[`№ ${sid}`, e ? hallTitle(pack, e.hall) : undefined, state === 'now' ? 'Текущая остановка' : undefined].filter(Boolean).join(' · ')}
+                  {[e?exhibitMeta(pack,e):undefined, state === 'now' ? 'Текущая остановка' : undefined].filter(Boolean).join(' · ')}
                 </T>
               </View>
             </Pressable>
