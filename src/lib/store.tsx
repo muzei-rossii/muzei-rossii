@@ -1,3 +1,4 @@
+import { storagePrefix } from './web-base';
 import {restoreState} from './restore-state';
 import {useBackendReady} from './backend';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -62,7 +63,7 @@ const DEFAULT: State = {
   threads: {},
 };
 
-const KEY = 'test-museum/state/v2';
+const KEY = storagePrefix + '/state/v2';
 
 type Ctx = {
   state: State;
@@ -216,3 +217,4 @@ export function useColors(): Palette {
 export function useIsDark() {
   return useColors() === dark;
 }
+
