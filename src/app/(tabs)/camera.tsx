@@ -90,7 +90,7 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
     return (
       <TopScroll style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{paddingTop:insets.top+12,paddingHorizontal:20,width:'100%',maxWidth:720,alignSelf:'center',gap:12}}>
         {contextual&&<Header title="Найти экспонат" onBack={back}/>}
-        <Edition title="Найти экспонат" kind="camera"/>
+        {!contextual&&<Edition title="Найти экспонат" kind="camera"/>}
         <Btn title="Сканировать QR-код" onPress={() => { setError(''); setMode('qr'); }} />
         <EmptyState icon={ScanQrCode} title="Выберите музей для поиска" text="В музее можно искать по номеру или фото." />
         <List>

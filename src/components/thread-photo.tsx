@@ -58,7 +58,7 @@ export function ThreadPhoto({museumId,objects,onSelect,onTheme,onCancel,variant=
  const suggestions=query.trim()?searchPhotoObjects(objects,query):matches.flatMap(id=>objects.filter(o=>o.id===id));
  return <View style={{gap:14}}>
   <T v="name">Фото экспоната</T>
-  {!photo?<><T color={c.text2}>{variant==='thread'?'Сфотографируйте предмет, с которого хотите начать маршрут.':'Сфотографируйте экспонат или загрузите снимок. Снимок останется на устройстве.'}</T><Btn title="Сделать фото" kind="thread" icon={Camera} onPress={()=>choose(true)} loading={busy}/><Btn title="Загрузить из галереи" icon={ImagePlus} kind="dark" onPress={()=>choose(false)} disabled={busy}/></>:<>
+  {!photo?<><T color={c.text2}>{variant==='thread'?'Сфотографируйте предмет, с которого хотите начать маршрут.':'Сфотографируйте экспонат или загрузите снимок.'}</T><Btn title="Сделать фото" kind="thread" icon={Camera} onPress={()=>choose(true)} loading={busy}/><Btn title="Загрузить из галереи" icon={ImagePlus} kind="dark" onPress={()=>choose(false)} disabled={busy}/></>:<>
    <Image source={{uri:photo}} style={{width:'100%',height:216,borderRadius:16,backgroundColor:c.surface}} resizeMode="contain"/>
    <T v="small" color={c.muted}>{status}</T>
    <Btn title="Другой снимок" icon={Camera} kind="dark" onPress={()=>{generation.current++;setPhoto(undefined);setQuery('');setMatches([]);setStatus('');}}/>
@@ -71,6 +71,6 @@ export function ThreadPhoto({museumId,objects,onSelect,onTheme,onCancel,variant=
   {showCatalog&&objects.map(e=><Btn key={e.id} title={e.title} sub={'№ '+e.id} kind="dark" onPress={()=>onSelect(e)}/>)}
   {!!error&&<T color={c.danger}>{error}</T>}
   <T v="caption" color={c.muted}>Снимок используется только на устройстве и не отправляется на сервер.</T>
-  <Btn title={variant==="thread"?"Вернуться к нитям":"К поиску по номеру"} kind="dark" icon={X} onPress={onCancel}/>
+  {variant==="thread"&&<Btn title="Вернуться к нитям" kind="dark" icon={X} onPress={onCancel}/>}
  </View>;
 }

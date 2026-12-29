@@ -1,7 +1,7 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
 import { Bookmark, House, LucideIcon, ScanQrCode, UserRound } from 'lucide-react-native';
 import React from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MiniPlayer } from '@/components/mini-player';
@@ -11,7 +11,7 @@ import { radius } from '@/theme';
 
 const ICONS: Record<string, { icon: LucideIcon; title: string }> = {
   home: { icon: House, title: 'Главная' },
-  camera: { icon: ScanQrCode, title: 'Поиск' },
+  camera: { icon: ScanQrCode, title: 'Экспонат' },
   mine: { icon: Bookmark, title: 'Мои музеи' },
   profile: { icon: UserRound, title: 'Профиль' },
 };
@@ -19,6 +19,7 @@ const ICONS: Record<string, { icon: LucideIcon; title: string }> = {
 // Своё нижнее меню: мини-плеер сверху, под ним 4 пункта
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const c = useColors();
+  const compact = useWindowDimensions().width < 370;
   const {state:preferences}=useStore();
   const insets = useSafeAreaInsets();
   return (
@@ -43,8 +44,8 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               <View style={{ width: 44, height: 30, borderRadius: 13, backgroundColor: on ? c.inverse : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                 <Icon size={20} color={on ? c.onInverse : c.muted} strokeWidth={1.75} />
               </View>
-              <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: preferences.largeText ? 13 : 12 }}>
-                {meta.title}
+              <T v="caption" color={on ? c.text : c.muted} style={{ fontSize: compact ? (preferences.largeText ? 10.5 : 11) : 12, textAlign:"center" }}>
+                {compact&&route.name==='mine'?'Мои\nмузеи':meta.title}
               </T>
             </Pressable>
           );
