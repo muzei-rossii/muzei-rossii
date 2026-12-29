@@ -54,9 +54,9 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
 
   const openCode = (raw: string,manual=false) => {
     const story=demoCode(raw.trim(),SITE_URL);
-    if(story&&!scoped){setError('');setCode('');router.push(story as any);return;}
+    if(!manual&&story&&!scoped){setError('');setCode('');router.push(story as any);return;}
     const visit=raw.trim().startsWith(SITE_URL+'/visit/')?raw.trim().slice(SITE_URL.length).match(/^\/visit\/([a-z0-9_-]+)\/([a-f0-9]{32})$/i):null;
-    if(visit&&!scoped){setError('');setCode('');router.push('/visit/'+visit[1]+'/'+visit[2] as any);return;}
+    if(!manual&&visit&&!scoped){setError('');setCode('');router.push('/visit/'+visit[1]+'/'+visit[2] as any);return;}
     const manualId=manual?parseManualId(raw):null;
     const p = manual?(manualId?{museumId:undefined,exhibitId:manualId}:null):parseCode(raw, SITE_URL);
     const fail = (message: string) => { setError(message); buzz(); };
@@ -104,7 +104,8 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
     );
   }
 
-  const found = pack && code ? exhibitById(pack, code) : undefined;
+  const manualCode = parseManualId(code);
+  const found = pack && manualCode ? exhibitById(pack, manualCode) : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: contextual?0:insets.top + 12,width:'100%',maxWidth:720,alignSelf:'center' }}>
@@ -129,18 +130,20 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
       </View>
 
       {mode === 'photo' && museumId ? (
-        <TopScroll style={{flex:1}} contentContainerStyle={{padding:20,paddingBottom:24}}>{focused&&pack&&<ThreadPhoto museumId={museumId} variant={scoped?'thread':'lookup'} objects={scoped?pack.exhibits.filter(isThreadObject):pack.exhibits} onCancel={()=>setMode('num')} onSelect={e=>openCode(e.id,true)}/>}</TopScroll>
+        <TopScroll style={{flex:1}} contentContainerStyle={{padding:20,paddingBottom:24}}>{focused&&pack&&<ThreadPhoto museumId={museumId} variant={scoped?'thread':'lookup'} objects={scoped?pack.exhibits.filter(isThreadObject):pack.exhibits} onCancel={()=>scoped?router.replace(`/threads/${museumId}`):setMode('num')} onSelect={e=>openCode(e.id,true)}/>}</TopScroll>
       ) : mode === 'num' ? (
         <>
         <TopScroll style={{flex:1}} contentContainerStyle={{paddingHorizontal:20,paddingBottom:16}}>
           <View style={{ marginTop: 6, minHeight: height<720?54:72, backgroundColor:c.surface,borderRadius:22,paddingHorizontal:18,borderWidth:1,borderColor:c.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <TextInput accessibilityLabel="Номер экспоната" value={code} onChangeText={value=>{setCode(value.replace(textCode?/[^a-zA-Z0-9_-]/g:/[^0-9]/g,'').slice(0,64));setError('');}} inputMode={textCode?'text':'numeric'} keyboardType={textCode?'default':'number-pad'} autoCapitalize="none" autoCorrect={false} showSoftInputOnFocus={textCode} placeholder={textCode?'Код':'№'} placeholderTextColor={c.muted} maxLength={64} onSubmitEditing={()=>code&&openCode(code,true)} style={{flex:1,minWidth:95,fontFamily:fonts.bold,fontSize:textCode?20:38,color:c.text,padding:0}}/>
+            <TextInput accessibilityLabel="Номер экспоната" value={code} onChangeText={value=>{setCode(value);
+              if (/[^0-9]/.test(value)) setTextCode(true);
+              setError(value && !parseManualId(value) ? 'Используйте латинские буквы и цифры. Внутри кода допустимы дефис и подчёркивание. До 64 знаков.' : '');}} inputMode={textCode?'text':'numeric'} keyboardType={textCode?'default':'number-pad'} autoCapitalize="none" autoCorrect={false} showSoftInputOnFocus={textCode} placeholder={textCode?'Код':'№'} placeholderTextColor={c.muted} onSubmitEditing={()=>code&&openCode(code,true)} style={{flex:1,minWidth:95,fontFamily:fonts.bold,fontSize:textCode?20:38,color:c.text,padding:0}}/>
             <T v="small" color={c.muted} style={{ flex: 1, textAlign: 'right', marginLeft: 12 }} numberOfLines={2}>
               {found?.title ?? ''}
             </T>
           </View>
           <T v="small" color={error ? c.danger : c.muted} style={{ minHeight: 22, marginTop: 6 }}>
-            {error || 'Введите номер или код с таблички; если его нет, откройте каталог.'}
+            {error || (scoped?'Введите код предмета с таблички.':'Введите номер или код с таблички. Если его нет, откройте каталог.')}
           </T>
           <Btn kind="dark" title={textCode?'Цифровая клавиатура':'Ввести буквенный код'} onPress={()=>{setCode('');setError('');setTextCode(!textCode)}}/>
           {!textCode&&<View style={{gap: 8, marginTop: 6}}>
@@ -169,7 +172,7 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
             </View>)}
           </View>}
         </TopScroll>
-        <View style={{paddingHorizontal:20,paddingTop:8,paddingBottom:insets.bottom+10,backgroundColor:c.bg,borderTopWidth:1,borderColor:c.line}}><Btn title="Открыть экспонат" disabled={!code} onPress={()=>openCode(code,true)}/></View>
+        <View style={{paddingHorizontal:20,paddingTop:8,paddingBottom:insets.bottom+10,backgroundColor:c.bg,borderTopWidth:1,borderColor:c.line}}><Btn title="Открыть экспонат" disabled={!manualCode} onPress={()=>openCode(code,true)}/></View>
         </>
       ) : (
         <>
@@ -187,7 +190,7 @@ function QrPane({ active, onCode }: { active: boolean; onCode: (s: string) => vo
   const lock = useRef(false);
   const [cameraError,setCameraError]=useState('');
   useEffect(()=>{if(!active){lock.current=false;setCameraError('');}},[active]);
-  if (!permission) return null;
+  if (!permission) return <T style={{padding:20}}>Проверяем доступ к камере…</T>;
   if (!permission.granted)
     return (
       <TopScroll contentContainerStyle={{padding:20}}>
