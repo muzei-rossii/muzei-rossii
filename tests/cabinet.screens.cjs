@@ -10,7 +10,7 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
   let ready=false;
   for(let n=0;n<100;n++){try{if((await (await fetch(base+'/api/status')).json()).museumCabinet){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
   assert.ok(ready,'Cabinet failed to start');
-  browser=await chromium.launch({channel:'chrome'});
+  browser=await chromium.launch(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE,args:['--no-sandbox']}:{channel:'chrome'});
   fs.mkdirSync('screens',{recursive:true});
   for(const [width,height,colorScheme] of [[390,844,'dark'],[1366,900,'light']]){
    const page=await browser.newPage({viewport:{width,height},colorScheme});
@@ -28,7 +28,16 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'layout '+testWidth);
    }
    await page.setViewportSize({width,height});
-   await nav('museum');await page.fill('#f-access','Проверка пропускного режима '+width);
+   await nav('museum');
+   if(width===390){
+    await page.route('https://tile.openstreetmap.org/**',r=>r.abort());
+    await page.locator('.map-toggle').click();
+    await page.locator('.map-tile').nth(4).click();
+    const lat=+await page.locator('#f-lat').inputValue(),lon=+await page.locator('#f-lon').inputValue();
+    assert.ok(lat>50&&lat<60&&lon>30&&lon<45,'Map coordinate selection in Moscow');
+    await page.locator('.map-toggle').click();
+   }
+   await page.fill('#f-access','Проверка пропускного режима '+width);
    await page.locator('#upload-cover').setInputFiles('assets/images/icon.png');
    await page.waitForFunction(()=>document.querySelector('#f-cover').value.startsWith('media/')&&!document.querySelector('#root').inert);
    if(width===390){
@@ -40,7 +49,15 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
     await page.unroute('**/api/museum/tv/draft');
    }
    await save();
-   await nav('exhibits');await page.click('[data-action="add"]');
+   await nav('exhibits');
+   if(width===390){
+    const chooser=page.waitForEvent('filechooser');await page.click('[data-action="csv"]');await (await chooser).setFiles({name:'invalid.csv',mimeType:'text/csv',buffer:Buffer.from('id;title;short\n101;Duplicate;Text\n')});
+    await page.locator('#import-confirm').waitFor();assert.equal(await page.locator('#import-confirm').isDisabled(),true);await page.locator('#import-cancel').click();
+    const chooser2=page.waitForEvent('filechooser');await page.click('[data-action="csv"]');await (await chooser2).setFiles({name:'valid.csv',mimeType:'text/csv',buffer:Buffer.from('id;title;short\nux-import-390;Import test;Text\n')});
+    await page.locator('#import-confirm').click();await page.waitForFunction(()=>document.querySelector('#draft-state').textContent==='Черновик сохранён'&&!document.querySelector('#root').inert);
+    await page.locator('[data-item="ux-import-390"]').click();assert.equal(await page.locator('#f-visitKind').inputValue(),'object');assert.equal(await page.locator('#f-draft').inputValue(),'yes');await page.locator('.back-list').click();
+   }
+   await page.click('[data-action="add"]');
    const id='browser-'+width;await page.fill('#f-id',id);await page.fill('#f-title','Экспонат браузер '+width);await page.fill('#f-short','Описание');
    if(width===1366){
     const sample=fs.readFileSync('assets/images/icon.png');
@@ -64,6 +81,8 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    await page.click('[data-action="publish"]');await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Опубликовано в каталоге');
    const pack=await (await fetch(base+'/content/museums/tv/pack.json')).json();assert.ok(pack.exhibits.some(e=>e.id===id));assert.equal(pack.museum.access,'Проверка пропускного режима '+width);
    await nav('stamps');await page.selectOption('#f-qr-exhibit',id);await page.click('[data-action="qr"]');await page.waitForSelector('#qr-result a[download]');
+   if(width===390){await page.click('[data-action="qr-batch"]');await page.waitForSelector('#qr-print-sheet .qr-label');assert.ok(await page.locator('#qr-print-sheet .qr-label').count()>=4);}
+
    assert.deepEqual(errors,[]);await page.close();
    console.log('PASS cabinet UI',width,'all sections, photo upload, stops, publication, QR');
   }
