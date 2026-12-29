@@ -283,9 +283,15 @@ root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
   if(pack!==target||section!=='exhibits')throw Error('Откройте список экспонатов снова');
   if(!input.files[0]||input.files[0].size>2_000_000)throw Error('Таблица не должна превышать 2 МБ');
   const [rawHeader,...rows]=parseCSV((await input.files[0].text()).replace(/^\uFEFF/,''));const header=(rawHeader||[]).map(h=>h.trim());const need=['title','short'];
+  if(header.some(h=>!h)||new Set(header).size!==header.length)throw Error('Проверьте заголовки таблицы. У каждого столбца должно быть своё непустое название.');
   if(need.some(x=>!header.includes(x)))throw Error('В таблице обязательны столбцы title (название) и short (описание). Используйте шаблон.');
   const ids=new Set(pack.exhibits.map(x=>x.id)),add=[],errors=[];
-  rows.forEach((row,i)=>{if(!row.some(Boolean))return;const x=Object.fromEntries(header.map((h,n)=>[h,(row[n]||'').trim()]));const id=x.id||randomId(),kind=x.visitKind||'object',error=[];
+  rows.forEach((row,i)=>{if(!row.some(v=>v.trim()))return;
+   if(row.length!==header.length){
+    errors.push({row:i+2,title:'Столбцы',error:'ожидается '+header.length+', получено '+row.length+'. Проверьте разделители и кавычки.'});
+    return;
+   }
+   const x=Object.fromEntries(header.map((h,n)=>[h,(row[n]||'').trim()]));const id=x.id||randomId(),kind=x.visitKind||'object',error=[];
    if(!knownId(id)||ids.has(id))error.push('неверный или повторяющийся код');
    if(!x.title)error.push('нет названия');if(!x.short)error.push('нет краткого описания');if(x.hall&&!pack.halls.some(h=>h.id===x.hall))error.push('неизвестный зал');if(!['object','story','external'].includes(kind))error.push('неверный тип предмета');
    if(x.available&&!['true','false'].includes(x.available.toLowerCase()))error.push('доступность: true или false');
