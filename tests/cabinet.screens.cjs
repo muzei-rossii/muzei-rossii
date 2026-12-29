@@ -18,26 +18,49 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    await page.goto(base+'/cabinet/');
    await page.fill('#f-login','admin');await page.fill('#f-password',password);await page.click('#login button');
    await page.waitForSelector('#panel .stats');
-   const nav=async section=>{await page.click('[data-section="'+section+'"]');await page.waitForSelector('#panel .card')};
+   const nav=async section=>{if(await page.locator('#nav-toggle').isVisible()&&!(await page.locator('#cabinet-nav').isVisible()))await page.click('#nav-toggle');await page.locator('#cabinet-nav [data-section="'+section+'"]').click();await page.waitForSelector('#panel .card')};
    for(const section of ['platform','museum','exhibits','tours','links','guide','exhibitions','halls','stamps','analytics','staff','history','preview','account','requests','new']){
     await nav(section);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+section);
    }
    const save=async()=>{await page.click('[data-action="save"]');await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Черновик сохранён'&&document.querySelector('#draft-state').textContent==='Черновик сохранён')};
+   for(const testWidth of [320,768,1024,1920,2560,3840]){
+    await page.setViewportSize({width:testWidth,height:900});await nav('exhibits');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'layout '+testWidth);
+   }
+   await page.setViewportSize({width,height});
    await nav('museum');await page.fill('#f-access','Проверка пропускного режима '+width);
    await page.locator('#upload-cover').setInputFiles('assets/images/icon.png');
    await page.waitForFunction(()=>document.querySelector('#f-cover').value.startsWith('media/')&&!document.querySelector('#root').inert);
-   await page.locator('#edit button:not([type])').first().click();await save();
+   if(width===390){
+    let rejected=false;await page.route('**/api/museum/tv/draft',async route=>{
+     if(route.request().method()==='PUT'&&!rejected){rejected=true;await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Временная ошибка сохранения'})})}else await route.continue()
+    });
+    await page.click('[data-action="save"]');await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Временная ошибка сохранения'&&!document.querySelector('#root').inert);
+    assert.equal(await page.locator('#f-access').inputValue(),'Проверка пропускного режима '+width);
+    await page.unroute('**/api/museum/tv/draft');
+   }
+   await save();
    await nav('exhibits');await page.click('[data-action="add"]');
    const id='browser-'+width;await page.fill('#f-id',id);await page.fill('#f-title','Экспонат браузер '+width);await page.fill('#f-short','Описание');
-   await page.locator('#upload-photos').setInputFiles(['assets/images/icon.png','assets/images/icon.png']);
-   await page.waitForFunction(()=>document.querySelector('#media-photos').children.length===2&&!document.querySelector('#root').inert);
-   await page.screenshot({path:'screens/cabinet-'+width+'-editor.png',fullPage:true});
-   await page.locator('#item button:not([type])').first().click();await save();
+   if(width===1366){
+    const sample=fs.readFileSync('assets/images/icon.png');
+    let attempts=0;
+    await page.route('**/api/museum/tv/media',async route=>{attempts++;if(attempts===2)await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Временная ошибка'})});else await route.continue()});
+    await page.locator('#upload-photos').setInputFiles(Array.from({length:100},(_,i)=>({name:'image-'+i+'.png',mimeType:'image/png',buffer:sample})));
+    await page.waitForFunction(()=>document.querySelector('#media-photos').children.length===99&&!document.querySelector('#root').inert,{},{timeout:60000});
+    await page.locator('.field:has(#upload-photos) .retry-upload').click();
+    await page.waitForFunction(()=>document.querySelector('#media-photos').children.length===100&&!document.querySelector('#root').inert);
+    assert.equal(attempts,101);
+    await page.unroute('**/api/museum/tv/media');
+   }else await page.locator('#upload-photos').setInputFiles(['assets/images/icon.png','assets/images/icon.png']);
+   await page.waitForFunction(n=>document.querySelector('#media-photos').children.length===n&&!document.querySelector('#root').inert,width===1366?100:2);
+   await page.screenshot({path:'screens/cabinet-'+width+'-editor.png',fullPage:width!==1366});
+   await page.locator('#item button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#draft-state').textContent==='Черновик сохранён'&&!document.querySelector('#root').inert);
    await nav('tours');await page.click('[data-item="overview"]');const old=await page.locator('#f-stops').inputValue();
    await page.click('#stop-list [data-move="0/1"]');assert.notEqual(await page.locator('#f-stops').inputValue(),old);
-   await page.selectOption('#stop-picker',id);await page.click('#stop-add');await page.locator('#item button:not([type])').first().click();await save();
-   await nav('preview');await page.selectOption('#f-preview-exhibit',id);assert.equal(await page.locator('#exhibit-preview img').count(),2);
-   await page.screenshot({path:'screens/cabinet-'+width+'-preview.png',fullPage:true});
+   await page.selectOption('#stop-picker',id);await page.click('#stop-add');await page.locator('#item button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#draft-state').textContent==='Черновик сохранён'&&!document.querySelector('#root').inert);
+   await nav('preview');await page.selectOption('#f-preview-exhibit',id);assert.equal(await page.locator('#exhibit-preview img').count(),width===1366?100:2);
+   await page.screenshot({path:'screens/cabinet-'+width+'-preview.png',fullPage:width!==1366});
    await page.click('[data-action="publish"]');await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Опубликовано в каталоге');
    const pack=await (await fetch(base+'/content/museums/tv/pack.json')).json();assert.ok(pack.exhibits.some(e=>e.id===id));assert.equal(pack.museum.access,'Проверка пропускного режима '+width);
    await nav('stamps');await page.selectOption('#f-qr-exhibit',id);await page.click('[data-action="qr"]');await page.waitForSelector('#qr-result a[download]');
