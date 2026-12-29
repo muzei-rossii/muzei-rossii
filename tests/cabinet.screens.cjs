@@ -51,6 +51,17 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    await save();
    await nav('exhibits');
    if(width===390){
+    for(const [csv,reason] of [['id;title;short;title\nx;X;Y;Z','заголовки'],['id;title;short\nx;X;Y;Z','ожидается 3'],['id;title;short\nx;X','ожидается 3']]){
+     const pick=page.waitForEvent('filechooser');
+     await page.click('[data-action="csv"]');
+     await (await pick).setFiles({name:'columns.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+     if(reason==='заголовки')await page.locator('#toast').filter({hasText:reason}).waitFor();
+     else {
+      await page.locator('dialog').filter({hasText:reason}).waitFor();
+      assert.equal(await page.locator('#import-confirm').isDisabled(),true);
+      await page.click('#import-cancel');
+     }
+    }
     const chooser=page.waitForEvent('filechooser');await page.click('[data-action="csv"]');await (await chooser).setFiles({name:'invalid.csv',mimeType:'text/csv',buffer:Buffer.from('id;title;short\n101;Duplicate;Text\n')});
     await page.locator('#import-confirm').waitFor();assert.equal(await page.locator('#import-confirm').isDisabled(),true);await page.locator('#import-cancel').click();
     const chooser2=page.waitForEvent('filechooser');await page.click('[data-action="csv"]');await (await chooser2).setFiles({name:'valid.csv',mimeType:'text/csv',buffer:Buffer.from('id;title;short\nux-import-390;Import test;Text\n')});
