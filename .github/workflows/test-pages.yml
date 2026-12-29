@@ -1,0 +1,46 @@
+name: Publish test application on GitHub Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [design-0.9.0-test]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: museum-github-test-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/design-0.9.0-test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test && npm run typecheck
+      - run: node scripts/pages-release.cjs test github
+      - run: |
+          test -s release-pages-test/index.html
+          test -s release-pages-test/manifest.json
+          test -s release-pages-test/sw.js
+          test -z "$(find release-pages-test -name '*.sqlite*' -o -name '.env*' -o -name 'server.cjs' -o -name '*.key' -o -name '*.pem')"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: release-pages-test
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy test application
+        id: deployment
+        uses: actions/deploy-pages@v4
