@@ -1,0 +1,38 @@
+name: Package stable GitVerse release
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/gitverse-0.9.1]
+    paths:
+      - '.github/workflows/package-091.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/release/gitverse-0.9.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test && npm run typecheck && npm run test:cabinet
+      - run: node scripts/pages-release.cjs main gitverse
+      - name: Verify and package stable build
+        run: |
+          test -s release-pages-main/index.html
+          test -s release-pages-main/manifest.json
+          test -s release-pages-main/sw.js
+          test -z "$(find release-pages-main -name '*.sqlite*' -o -name '.env*' -o -name 'server.cjs' -o -name '*.key' -o -name '*.pem')"
+          (cd release-pages-main && zip -qr "$RUNNER_TEMP/museum-main-web.zip" .)
+          unzip -tq "$RUNNER_TEMP/museum-main-web.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitverse-stable-${{ github.sha }}
+          path: ${{ runner.temp }}/museum-main-web.zip
+          retention-days: 14
