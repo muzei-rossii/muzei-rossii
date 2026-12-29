@@ -1,5 +1,5 @@
 [Unit]
-Description=Museum staging
+Description=Museum platform and cabinet
 After=network.target
 [Service]
 User=museum

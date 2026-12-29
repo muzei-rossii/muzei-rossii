@@ -206,7 +206,9 @@ export default function MuseumScreen() {
           <QuickAction icon={Info} title="О музее" onPress={()=>setMore(!more)}/>
         </View>
         {offlineOpen&&<Card style={{marginTop:8,gap:10}}><T v="h3">{offline?'Музей скачан':'Данные музея'}</T><T color={c.muted}>{offline?('Версия '+pack.version):('Тексты доступны без интернета · '+(formatBytes(entry?.packBytes)||'меньше 1 МБ'))}</T>{offline?<><Btn title={updateAvailable?'Обновить':'Проверить обновления'} kind="dark" loading={!!dl} onPress={updateAvailable?startDownload:reloadCatalog}/><Btn title="Удалить скачанные данные" kind="dark" onPress={remove}/></>:<Btn title={dl||'Скачать'} loading={!!dl} onPress={startDownload}/>}</Card>}
-        {more&&<Card style={{marginTop:8,gap:10}}>{m.about&&<T color={c.text2}>{m.about}</T>}
+        {more&&<Card style={{marginTop:8,gap:12}}>
+          {m.about&&<T color={c.text2}>{m.about}</T>}
+          {([['Часы работы',m.hours],['Стоимость посещения',m.price],['Правила посещения и пропускной режим',m.access],['Доступность',m.accessibility],['Контакты',m.phone],['Дополнительная информация',m.note]] as const).map(([label,value])=>value?<View key={label} style={{gap:3}}><T v="strong">{label}</T><T color={c.text2}>{value}</T></View>:null)}
 
           {m.ticketsUrl&&<Row icon={ExternalLink} title="Билеты" onPress={()=>Linking.openURL(m.ticketsUrl!)}/>}
           {m.site&&<Row icon={ExternalLink} title="Сайт музея" onPress={()=>Linking.openURL(m.site!)}/>}

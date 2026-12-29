@@ -43,6 +43,17 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+      - name: Review main cabinet workflow with temporary data
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts playwright-core@1.55.0
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" node tests/cabinet.screens.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cabinet-screens
+          path: screens/cabinet-*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Review responsive screens with temporary data
         if: github.ref == 'refs/heads/development'
         run: |

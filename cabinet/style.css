@@ -46,3 +46,24 @@ nav button.active{font-weight:650}
  a{color:#ff95ae}
  :focus-visible{outline-color:#95baff}
 }
+
+/* Main editor: clear actions and compact previews on desktop and phone. */
+.top{position:sticky;top:0;z-index:3;background:var(--bg);padding:12px 0;margin-top:-12px;border-bottom:1px solid var(--line)}
+.media-preview{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
+.media-tile{min-width:0;max-width:100%;display:grid;gap:6px;align-items:start}
+.thumb{width:128px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.preview>.thumb{width:100%;height:auto;max-height:240px;object-fit:cover;margin-bottom:12px}
+.preview p,.preview details{margin:10px 0;white-space:pre-wrap}
+.media-tile audio,audio{max-width:100%}
+.upload-label{color:var(--muted);margin-top:8px}
+.stop-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}
+.stop-buttons{display:flex;gap:4px;flex-shrink:0}
+.stop-buttons button{padding:8px 12px}
+.download{display:inline-block;font-weight:650;margin-top:8px}
+details{margin:10px 0}summary{cursor:pointer;font-weight:600}
+@media(max-width:760px){.top{position:static}.stop-row{flex-wrap:wrap}.stop-buttons{margin-left:auto}}
+dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:24px}
+dialog::backdrop{background:#0007}
+.museum-row{align-items:center}.museum-row .tag{white-space:nowrap;color:var(--ink)}
+
+@media(min-width:761px){#item{scroll-margin:130px}}

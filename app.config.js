@@ -14,9 +14,9 @@ function runtimeVersion() {
 
 module.exports = ({ config }) => {
   const projectId = process.env.LAB_EXPO_PROJECT_ID?.trim();
-  const contentUrl=process.env.LAB_MUZEI_CONTENT_URL?.trim();
-  const siteUrl=process.env.LAB_MUZEI_SITE_URL?.trim();
-  for(const url of [contentUrl,siteUrl]) if(url&&!/^https:\/\/[^\s]+$/.test(url))throw new Error('Для тестового сервера нужен HTTPS.');
+  const contentUrl=(process.env.MUSEUM_CONTENT_URL||process.env.LAB_MUZEI_CONTENT_URL)?.trim();
+  const siteUrl=(process.env.MUSEUM_SITE_URL||process.env.LAB_MUZEI_SITE_URL)?.trim();
+  for(const url of [contentUrl,siteUrl]) if(url&&!/^https:\/\/[^\s]+$/.test(url))throw new Error('Для сервера нужен HTTPS.');
   // Не разрешаем использовать основной проект Expo в лаборатории.
   const productionId = process.env.EXPO_PROJECT_ID?.trim() || '969ebbd4-9d2d-4097-b1db-54baa493cf22';
   if (projectId && (projectId === productionId || projectId === '969ebbd4-9d2d-4097-b1db-54baa493cf22')) {

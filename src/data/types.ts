@@ -114,6 +114,9 @@ export type PackMuseum = {
   phone?: string;
   cover?: Photo;
   note?: string;
+  price?: string; // стоимость посещения
+  access?: string; // запись, пропуск, ограничения
+  accessibility?: string; // доступность для посетителей
 };
 
 export type Pack = {
