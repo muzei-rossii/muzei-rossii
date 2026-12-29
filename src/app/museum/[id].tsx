@@ -68,12 +68,12 @@ export default function MuseumScreen() {
   const offline = source === 'offline';
   const updateAvailable = offline && !!pack && (entry?.packVersion ?? 0) > pack.version;
 
-  const heroHeight=width>=700?382:Math.min(390,width*.84);
+  const heroHeight=width>=700?330:Math.min(300,width*.68);
   const hero = (
     <View style={{ height: heroHeight, overflow:"hidden", backgroundColor: c.photo }}>
       <Reveal zoom><MuseumCover id={id} photo={pack?.museum.cover} height={heroHeight} large /></Reveal>
       <View pointerEvents="none" style={{position:'absolute',left:0,right:0,bottom:0,top:0}}>
-       <View style={{flex:1,justifyContent:'flex-end',paddingHorizontal:20,paddingBottom:36}}>
+       <View style={{flex:1,justifyContent:'flex-end',paddingHorizontal:20,paddingBottom:30}}>
         <T v="name" color="#FFFFFF" style={{fontSize:width>=700?44:name.length>35?24:32,lineHeight:width>=700?49:name.length>35?28:36,letterSpacing:-1}}>{name}</T>
        </View>
       </View>
@@ -228,7 +228,7 @@ function MuseumAddress({address,detail,onRoute}:{address?:string;detail?:string;
  const {width}=useWindowDimensions();
  return <View style={{flexDirection:width<360||state.largeText?'column':'row',alignItems:'center',gap:10,paddingVertical:12}}>
   <View style={{flex:width<360||state.largeText?undefined:1,flexDirection:'row',alignItems:'flex-start',gap:8,alignSelf:'stretch',paddingVertical:4}}><MapPin size={19} color={c.muted}/><View style={{flex:1,gap:4}}><T v="small">{address||'Адрес уточняется'}</T>{detail&&<T v="caption" color={c.muted}>{detail}</T>}</View></View>
-  <Pressable accessibilityRole="button" accessibilityLabel="Как добраться" onPress={onRoute} style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,alignSelf:width<360||state.largeText?'stretch':'center',minHeight:44,paddingHorizontal:12,borderRadius:13,backgroundColor:c.surface2,opacity:pressed?.7:1})}><Navigation size={19} color={c.text}/><T v="caption">{width<360||state.largeText?'Как добраться':'Маршрут'}</T></Pressable>
+  <Pressable accessibilityRole="button" accessibilityLabel="Как добраться" onPress={onRoute} style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,alignSelf:width<360||state.largeText?'stretch':'center',minHeight:44,paddingHorizontal:12,borderRadius:10,backgroundColor:c.surface2,opacity:pressed?.7:1})}><Navigation size={19} color={c.text}/><T v="caption">{width<360||state.largeText?'Как добраться':'Маршрут'}</T></Pressable>
  </View>;
 }
 
@@ -241,7 +241,7 @@ function ScrollViewWithHero({ hero, children }: { hero: React.ReactNode; childre
   return (
     <TopScroll contentContainerStyle={{ paddingBottom: 32, width:'100%', maxWidth:900, alignSelf:'center' }} showsVerticalScrollIndicator={false}>
       {hero}
-      <View style={{ paddingHorizontal: 20, paddingTop: 4 }}>{children}</View>
+      <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>{children}</View>
     </TopScroll>
   );
 }

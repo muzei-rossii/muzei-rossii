@@ -30,8 +30,8 @@ import { fonts, radius, space } from '@/theme';
 type Variant = 'title' | 'name' | 'h3' | 'body' | 'reading' | 'strong' | 'small' | 'caption' | 'label';
 
 const V: Record<Variant, TextStyle> = {
-  title: { fontFamily: fonts.title, fontSize: 27, lineHeight: 34, letterSpacing:-.6 }, // только короткие заголовки экранов
-  name: { fontFamily: fonts.semi, fontSize: 23, lineHeight: 29, letterSpacing:-.4 }, // названия музеев, экспонатов, выставок
+  title: { fontFamily: fonts.title, fontSize: 30, lineHeight: 36, letterSpacing:-.6 }, // только короткие заголовки экранов
+  name: { fontFamily: fonts.semi, fontSize: 24, lineHeight: 30, letterSpacing:-.4 }, // названия музеев, экспонатов, выставок
   h3: { fontFamily: fonts.semi, fontSize: 17, lineHeight: 23 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23 },
   reading: { fontFamily: fonts.body, fontSize: 17, lineHeight: 26 }, // текст рассказа
@@ -194,7 +194,7 @@ export function Btn({
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => [
-        { minHeight: 52, borderRadius: 19, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
+        { minHeight: 52, borderRadius: 12, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
         style,
       ]}>
       {loading ? (
@@ -273,7 +273,7 @@ export function Row({
 
 export function List({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
-  return <View style={[{ backgroundColor:c.surface,borderRadius:20,paddingHorizontal:14,paddingVertical:3 }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor:c.surface,borderRadius:16,paddingHorizontal:14,paddingVertical:3 }, style]}>{children}</View>;
 }
 
 export function Section({ title, onAll, style }: { title: string; onAll?: () => void; style?: StyleProp<ViewStyle> }) {
@@ -303,7 +303,7 @@ export function Card({ children, onPress, style, accent }: { children: React.Rea
       accessibilityRole={onPress ? 'button' : undefined}
       onPress={onPress}
       style={({ pressed }) => [
-        { borderRadius: 21, borderWidth: 0, borderColor: accent ? c.accent : c.line, backgroundColor: accent ? c.accent : c.surface, padding: 16, opacity: pressed && onPress ? 0.8 : 1 },
+        { borderRadius: 16, borderWidth: 1, borderColor: accent ? c.accent : c.line, backgroundColor: accent ? c.accent : c.surface, padding: 16, opacity: pressed && onPress ? 0.8 : 1 },
         style,
       ]}>
       {children}

@@ -23,41 +23,41 @@ export type Palette = {
 };
 
 export const dark: Palette = {
-  bg: '#08090B',
-  surface: '#141519',
-  surface2: '#272931',
+  bg: '#101014',
+  surface: '#1B1B20',
+  surface2: '#25252C',
   text: '#FFFFFF',
   text2: '#E1E1E4',
   muted: '#BDBFCB',
-  line: '#32343E',
+  line: '#38383F',
   photo: '#28282C',
   photoText: '#BDBFCB',
-  accent: '#CB0934',
+  accent: '#D20A3D',
   onAccent: '#FFFFFF',
   inverse: '#FFFFFF',
   onInverse: '#000000',
   overlay: 'rgba(0,0,0,0.7)',
   danger: '#FF8A8A',
-  gold: '#FFD052', threadBg: '#202126', threadText: '#FFFFFF',
+  gold: '#FFD052', threadBg: '#24242B', threadText: '#FFFFFF',
 };
 
 export const light: Palette = {
-  bg: '#FFFFFF',
+  bg: '#FAFAF9',
   surface: '#FFFFFF',
-  surface2: '#F2F2F4',
+  surface2: '#EFEFF1',
   text: '#191919',
   text2: '#2B2B2B',
   muted: '#5C5C5C',
-  line: '#DDE0E5',
+  line: '#DEDEE1',
   photo: '#E6E6E6',
   photoText: '#6B6B6B',
-  accent: '#CB0934',
+  accent: '#D20A3D',
   onAccent: '#FFFFFF',
   inverse: '#000000',
   onInverse: '#FFFFFF',
   overlay: 'rgba(0,0,0,0.6)',
   danger: '#B3261E',
-  gold: '#775400', threadBg: '#F5F5F6', threadText: '#17181B',
+  gold: '#775400', threadBg: '#F1F1F3', threadText: '#17181B',
 };
 
 export const fonts = {
@@ -68,6 +68,6 @@ export const fonts = {
   bold: 'Onest_700Bold',
 };
 
-export const radius = { s: 8, m: 12, l: 15, xl: 18, pill: 999 };
+export const radius = { s: 8, m: 12, l: 16, xl: 20, pill: 999 };
 
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 28 };

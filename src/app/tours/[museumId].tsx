@@ -1,9 +1,13 @@
 import {Edition,Artifact} from '@/components/edition';
+import {MuseumCover, covers} from '@/components/museum-cover';
+import {LinearGradient} from 'expo-linear-gradient';
+import {Image} from 'expo-image';
+import {photoUri} from '@/lib/content';
 import { PackUnavailable } from '@/components/pack-unavailable';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronRight, Headphones, Users, Play, Clock, ListChecks } from 'lucide-react-native';
 import React from 'react';
-import { View, Pressable } from 'react-native';
+import { View, Pressable, Linking } from 'react-native';
 
 import { MiniPlayerDock } from '@/components/mini-player';
 import { Card, Header, List, Row, Screen, Section, Segmented, T } from '@/components/ui';
@@ -57,9 +61,16 @@ export default function Tours() {
           const going = progress?.tourId === t.id;
           const overview = t.kind === 'overview';
           return (
-            <Pressable key={t.id} accessibilityRole="button" onPress={()=>start(t.id)} style={{borderRadius:24,padding:18,backgroundColor:overview?c.accent:c.surface,borderWidth:1,borderColor:overview?c.accent:c.line,gap:12}}>
-              <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Headphones color={overview?'#FFF':c.muted} size={20}/><T v="caption" color={overview?'#FFF':c.muted}>{going?'Продолжить с '+(progress.index+1)+' из '+t.stops.length:`${t.minutes} мин · ${exhibitsWord(t.stops.length)}`}</T></View>
-              <View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{flex:1,gap:6}}><T v="name" style={{fontSize:overview?26:21,lineHeight:overview?31:26}} color={overview?'#FFF':c.text}>{t.title}</T>{t.subtitle&&<T v="small" color={overview?'#FFF':c.muted}>{t.subtitle}</T>}</View><View style={{width:48,height:48,borderRadius:24,backgroundColor:overview?'#FFF':c.surface2,alignItems:'center',justifyContent:'center'}}><ChevronRight size={22} color={overview?c.accent:c.text}/></View></View>
+            <Pressable key={t.id} accessibilityRole="button" onPress={()=>start(t.id)} style={({pressed})=>({borderRadius:16,overflow:'hidden',backgroundColor:c.surface,borderWidth:1,borderColor:c.line,opacity:pressed?.8:1})}>
+              {overview?<View style={{height:206,overflow:'hidden'}}>
+                <MuseumCover id={museumId} photo={pack.museum.cover} height={206} compactCredit/>
+                <LinearGradient colors={['#10121900','#101219EE']} style={{position:'absolute',top:0,bottom:0,left:0,right:0}}/>
+                <View style={{position:'absolute',left:17,right:17,bottom:15,flexDirection:'row',alignItems:'flex-end',gap:12}}><View style={{flex:1,gap:5}}><T v="name" color="#fff" style={{fontSize:29,lineHeight:34}}>{t.title}</T><T v="small" color="#fff">{going?'Продолжить с '+(progress.index+1)+' из '+t.stops.length:`${t.minutes} мин · ${exhibitsWord(t.stops.length)}`}</T></View><View style={{width:48,height:48,borderRadius:24,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}><Play size={22} color="#fff" fill="#fff"/></View></View>
+              </View>:<View style={{flexDirection:'row',alignItems:'center',gap:12,padding:12}}>
+                {(()=>{const e=pack.exhibits.find(e=>e.id===t.stops[0]);const uri=photoUri(museumId,e?.photos[0]);return uri?<Image source={{uri}} style={{width:76,height:76,borderRadius:12}} contentFit="cover"/>:<Artifact id={t.stops[0]??''} small/>;})()}
+                <View style={{flex:1,gap:5}}><T v="h3">{t.title}</T><T v="small" color={c.muted}>{going?'Продолжить с '+(progress.index+1)+' из '+t.stops.length:`${t.minutes} мин · ${exhibitsWord(t.stops.length)}`}</T>{t.subtitle&&<T v="small" color={c.muted}>{t.subtitle}</T>}</View><ChevronRight size={22} color={c.muted}/>
+              </View>}
+              {overview&&t.subtitle&&<T v="small" color={c.muted} style={{padding:12}}>{t.subtitle}</T>}{overview&&!pack.museum.cover&&covers[museumId]&&<Pressable accessibilityRole="link" onPress={()=>Linking.openURL(covers[museumId].page).catch(()=>{})} style={{paddingHorizontal:12,paddingBottom:10}}><T v="small" color={c.muted} style={{fontSize:11,textDecorationLine:"underline"}}>{covers[museumId].label} · {covers[museumId].author} · {covers[museumId].license}</T></Pressable>}
             </Pressable>
           );
         })}

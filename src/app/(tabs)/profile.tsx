@@ -48,8 +48,8 @@ export default function Profile() {
     <Section title="Поддержка"/><Card><Row title="Сообщить об ошибке или задать вопрос" onPress={()=>router.push('/support')} last/></Card>
     <AppUpdate/>
     <Section title="О приложении"/>
-    <Card><Row icon={Info} title="Музеи России" sub={`Версия ${Constants.expoConfig?.version??'0.8.2'} · 27.12.2026`} onPress={()=>setAbout(!about)} last/>
-      {about && <T v="small" color={c.muted}>Данные: {source==='network'?'из интернета':source==='cache'?'сохранённые на устройстве':'встроенные'}{'\n'}Версия сборки: {Constants.expoConfig?.version??'0.6.5'}</T>}
+    <Card><Row icon={Info} title="Музеи России" sub={`Версия ${Constants.expoConfig?.version??'0.9.0'} · 29.12.2026`} onPress={()=>setAbout(!about)} last/>
+      {about && <T v="small" color={c.muted}>Данные: {source==='network'?'из интернета':source==='cache'?'сохранённые на устройстве':'встроенные'}{'\n'}Версия сборки: {Constants.expoConfig?.version??'0.9.0'}</T>}
     </Card>
   </TopScroll>;
 }

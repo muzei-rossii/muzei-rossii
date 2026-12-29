@@ -134,17 +134,17 @@ export default function ExhibitScreen() {
         </View>
       </View>
       <TopScroll key={key} contentContainerStyle={{paddingBottom:30,width:'100%',maxWidth:700,alignSelf:'center'}} showsVerticalScrollIndicator={false}>
-        <Reveal key={id} zoom>{e.photos.length?<Photos museumId={museumId} photos={e.photos} />:<Artifact id={id}/>}</Reveal>
-        <View style={{ paddingHorizontal: 20, paddingTop: 18 }}>
+        <View style={{marginHorizontal:16,marginTop:14,borderRadius:16,overflow:"hidden"}}><Reveal key={id} zoom>{e.photos.length?<Photos museumId={museumId} photos={e.photos} />:<Artifact id={id}/>}</Reveal></View>
+        <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
           <T v="caption" color={c.muted} style={{ fontSize: 14 }}>
             {exhibitMeta(pack, e)}
           </T>
           <View style={{flexDirection:'row',alignItems:'center',gap:4,marginTop:6}}>
-            <T v="name" style={{flex:1,fontSize:25,lineHeight:32}}>{e.title}</T>
+            <T v="name" style={{flex:1,fontSize:28,lineHeight:34}}>{e.title}</T>
             {tour&&<FavoriteButton selected={fav} onPress={favorite}/>}
             <IconBtn icon={Share2} label="Поделиться" onPress={share}/>
           </View>
-          <View style={{marginTop:18,borderTopWidth:1,borderColor:c.line,paddingVertical:18}}><T v="reading">
+          <View style={{marginTop:8,paddingVertical:12}}><T v="reading">
             {isCurrent ? (text.match(/[^.!?…]+[.!?…]*\s*/g)||[]).map((s,i,a)=><T key={i} v="reading" color={i===player.sentenceIndex-((player.track!.text.match(/[^.!?…]+[.!?…]*\s*/g)?.length??a.length)-a.length)?c.accent:c.text}>{s}</T>) : shown}
           </T>
           {long && !isCurrent && (

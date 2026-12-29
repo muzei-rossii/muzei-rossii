@@ -21,7 +21,7 @@ import { isCatalog, isPack } from '@/data/validate';
 
 const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin + pagesBase : '';
 export const CONTENT_URL = String(Constants.expoConfig?.extra?.contentUrl || (webOrigin ? webOrigin + '/content' : '')).replace(/\/$/, '');
-export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl || webOrigin || 'https://test-museum-rossii.netlify.app').replace(/\/$/, '');
+export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl || webOrigin || 'https://muzei-rossii.gitverse.site/test-museum').replace(/\/$/, '');
 
 const BUNDLED_CATALOG: Catalog = require('../../content/catalog.json');
 const BUNDLED_PACKS: Record<string, Pack> = {

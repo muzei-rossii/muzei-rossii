@@ -10,13 +10,13 @@ export function ThreadFeature({onPress, resume=false, exhibit=false, tile=false}
  const title=resume?'Продолжить нить':'Нити истории';
  const sub=resume?'Вернуться к маршруту':exhibit?'Связанные предметы':'Узнайте, как связаны экспонаты';
  return <>
-  <View style={{flex:tile?1:undefined,marginTop:tile?0:12,minHeight:tile?148:92,borderRadius:18,backgroundColor:"#191712",borderWidth:1,borderColor:"#9B7938",overflow:'hidden'}}>
+  <View style={{flex:tile?1:undefined,marginTop:tile?0:12,minHeight:tile?148:92,borderRadius:18,backgroundColor:"#202127",borderWidth:1,borderColor:"#41434C",overflow:'hidden'}}>
    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={resume?'Продолжить нить':'Начать нить. Нити истории'} style={({pressed})=>({flex:1,padding:14,gap:12,justifyContent:'space-between',flexDirection:tile?'column':'row',alignItems:tile?'flex-start':'center',opacity:pressed?.72:1})}>
     <View style={{backgroundColor:'#16171A',borderRadius:12,paddingHorizontal:7,paddingVertical:4,alignSelf:'flex-start'}}><ThreadMark size={48}/></View>
-    <View style={{flex:tile?undefined:1,gap:3,paddingRight:tile?0:30}}><T v="h3" color="#FFD052">{title}</T><T v="small" color="#F2E3C5">{sub}</T></View>
+    <View style={{flex:tile?undefined:1,gap:3,paddingRight:tile?0:30}}><T v="h3" color="#FFD052">{title}</T><T v="small" color="#E7E7EB">{sub}</T></View>
 
    </Pressable>
-   <View style={{position:'absolute',top:3,right:3}}><IconBtn size={44} icon={Info} color="#FFE6AC" label="Что такое Нити истории?" onPress={()=>setInfo(true)}/></View>
+   <View style={{position:'absolute',top:3,right:3}}><IconBtn size={44} icon={Info} color="#E7E7EB" label="Что такое Нити истории?" onPress={()=>setInfo(true)}/></View>
   </View>
   <Modal visible={info} transparent animationType="fade" onRequestClose={()=>setInfo(false)}>
    <View style={{flex:1,backgroundColor:'rgba(0,0,0,.65)',justifyContent:'center',padding:24}}>

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, development]
   push:
-    branches: [main, development]
+    branches: [main, development, design-0.9.0-test]
 permissions:
   contents: read
 jobs:
@@ -45,12 +45,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Review responsive screens with temporary data
-        if: github.ref == 'refs/heads/development'
+        if: (github.ref == 'refs/heads/development' || github.ref == 'refs/heads/design-0.9.0-test')
         run: |
           npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts playwright-core@1.55.0
           NODE_PATH="$RUNNER_TEMP/ui/node_modules" node tests/screens.cjs
       - uses: actions/upload-artifact@v4
-        if: always() && github.ref == 'refs/heads/development'
+        if: always() && (github.ref == 'refs/heads/development' || github.ref == 'refs/heads/design-0.9.0-test')
         with:
           name: screens
           path: screens/
