@@ -124,3 +124,18 @@ dialog::backdrop{background:#0007}
  .media-tile:has(audio){max-width:100%;width:100%}
  .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* The phone action bar occupies real layout space; it never sits over form content. */
+@media(max-width:760px){
+ .shell{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+ aside{flex:none;max-height:50dvh;overflow:auto}
+ .content{flex:1;min-height:0;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;overflow:hidden;padding:8px 14px 0;margin:0}
+ .top{display:contents}
+ .top>div:first-child{grid-row:1;min-width:0;padding:4px 0}
+ .top>div:first-child h1{font-size:23px}
+ #panel{grid-row:2;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 0 16px;scroll-padding:12px}
+ .top .actions{grid-row:3;position:static;z-index:auto;width:auto;margin:0 -14px;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);gap:6px}
+ #item{scroll-margin:12px}
+ #panel.editing-list>.card:last-child .list{max-height:none}
+}
+@media(min-width:761px){html{scroll-padding-top:130px}}
