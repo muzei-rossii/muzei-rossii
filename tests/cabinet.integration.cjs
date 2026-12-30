@@ -181,6 +181,84 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  assert.equal((await req('/api/museum/tv/publish','POST',{},ic)).status,403);
  assert.equal((await req(endpoint,'POST',{},ic)).status,403);
  assert.equal((await req('/api/register','POST',registration,'')).status,429);
+
+ // A new, initially empty museum: editor prepares content, manager publishes it.
+ const fresh='/api/museum/demo-second/';
+ assert.equal((await req('/content/museums/demo-second/pack.json','GET',undefined,'')).status,404);
+ assert.ok(!(await (await req('/content/catalog.json','GET',undefined,'')).json()).museums.some(m=>m.id==='demo-second'));
+ const freshUsers=[{login:'qa-second-editor',password:changed,role:'editor'},{login:'qa-second-manager',password:changed,role:'manager'}];
+ const freshCookies=[];
+ for(const employee of freshUsers){
+   assert.equal((await req(fresh+'staff','POST',employee)).status,200);
+   const logged=await req('/api/login','POST',employee,'');assert.equal(logged.status,200);
+   freshCookies.push(logged.headers.get('set-cookie').split(';')[0]);
+ }
+ const [fe,fm]=freshCookies;
+ assert.equal((await req('/api/museum/tv/draft','GET',undefined,fe)).status,403);
+ assert.equal((await req('/api/museum/tv/analytics','GET',undefined,fm)).status,403);
+ let freshDraft=await (await req(fresh+'draft','GET',undefined,fe)).json();
+ const freshPhotoResponse=await fetch(base+fresh+'media',{method:'POST',headers:{'Content-Type':'image/png',Cookie:fe},body:fs.readFileSync('assets/images/icon.png')});
+ assert.equal(freshPhotoResponse.status,201);
+ const freshPhoto=(await freshPhotoResponse.json()).src;
+ freshDraft.pack.museum.cover={src:freshPhoto};
+ freshDraft.pack.halls=[{id:'room',title:'Зал',plan:freshPhoto}];
+ freshDraft.pack.exhibits=[{id:'item1',title:'Первый экспонат',hall:'room',text:{short:'Первый экспонат'},photos:[{src:freshPhoto}],tags:['Тема'],links:[{to:'item2',theme:'Тема',kind:'theme',reason:'Связь'}]},{id:'item2',title:'Второй экспонат',hall:'room',text:{short:'Второй экспонат'},photos:[],tags:['Тема']}];
+ freshDraft.pack.tours=[{id:'route1',title:'Маршрут',kind:'overview',minutes:10,stops:['item1','item2']}];
+ freshDraft.pack.exhibitions=[{id:'show1',title:'Выставка',kind:'permanent',tourId:'route1'}];
+ let freshSave=await req(fresh+'draft','PUT',freshDraft,fe);assert.equal(freshSave.status,200);
+ let freshRevision=await freshSave.json();
+ assert.equal((await req(fresh+'review','POST',freshRevision,fe)).status,200);
+ assert.equal((await req(fresh+'publish','POST',freshRevision,fe)).status,403);
+ assert.equal((await req(fresh+'codes','POST',{},fe)).status,403);
+ const freshMediaUrl='/content/museums/demo-second/'+freshPhoto;
+ assert.equal((await req(freshMediaUrl,'GET',undefined,'')).status,404);
+ const freshPublish=await req(fresh+'publish','POST',freshRevision,fm);assert.equal(freshPublish.status,200);
+ const publishedFresh=await (await req('/content/museums/demo-second/pack.json','GET',undefined,'')).json();
+ assert.equal(publishedFresh.exhibits[0].links[0].to,'item2');
+ assert.equal(publishedFresh.exhibitions[0].tourId,'route1');
+ assert.equal(publishedFresh.halls[0].plan,freshPhoto);
+ assert.ok((await (await req('/content/catalog.json','GET',undefined,'')).json()).museums.some(m=>m.id==='demo-second'));
+ assert.equal((await req(freshMediaUrl,'GET',undefined,'')).status,200);
+ // Cross-origin visitor access is explicit and never authorizes private cabinet APIs.
+ for(const visitorOrigin of ['https://muzei-rossii.github.io','https://muzei-rossii.gitverse.site']){
+   const headers={Origin:visitorOrigin,'Sec-Fetch-Site':'cross-site'};
+   const catalogue=await fetch(base+'/content/catalog.json',{headers});
+   assert.equal(catalogue.headers.get('access-control-allow-origin'),visitorOrigin);
+   assert.equal(catalogue.headers.get('access-control-allow-credentials'),null);
+   const asset=await fetch(base+freshMediaUrl,{headers});
+   assert.equal(asset.headers.get('access-control-allow-origin'),visitorOrigin);
+   assert.equal(asset.headers.get('cross-origin-resource-policy'),'cross-origin');
+   const preflight=await fetch(base+'/api/event',{method:'OPTIONS',headers:{...headers,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});
+   assert.equal(preflight.status,204);assert.equal(preflight.headers.get('access-control-allow-origin'),visitorOrigin);
+   const sent=await fetch(base+'/api/event',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({id:'cors-'+(visitorOrigin.includes('github')?'github':'gitverse'),mid:'demo-second',kind:'exhibit',item:'item1'})});
+   assert.equal(sent.status,200);assert.equal(sent.headers.get('access-control-allow-origin'),visitorOrigin);
+   const privateRead=await fetch(base+fresh+'draft',{headers:{...headers,Cookie:cookie}});
+   assert.equal(privateRead.headers.get('access-control-allow-origin'),null);
+   const privateWrite=await fetch(base+fresh+'staff',{method:'POST',headers:{...headers,Cookie:cookie,'Content-Type':'application/json'},body:'{}'});
+   assert.equal(privateWrite.status,403);
+ }
+ const rejectedCors=await fetch(base+'/api/event',{method:'OPTIONS',headers:{Origin:'https://unrelated.invalid','Access-Control-Request-Method':'POST'}});
+ assert.equal(rejectedCors.status,403);
+ const rejectedPrivate=await fetch(base+fresh+'staff',{method:'OPTIONS',headers:{Origin:'https://muzei-rossii.github.io','Access-Control-Request-Method':'POST'}});
+ assert.equal(rejectedPrivate.status,403);
+
+ assert.equal((await req(fresh+'qr','POST',{id:'item1'},fe)).status,200);
+ const freshCodeResponse=await req(fresh+'codes','POST',{},fm);assert.equal(freshCodeResponse.status,200);
+ const freshCode=(await freshCodeResponse.json()).code;
+ assert.equal((await req('/api/redeem','POST',{mid:'tv',code:freshCode},'')).status,400);
+ assert.equal((await req('/api/redeem','POST',{mid:'demo-second',code:freshCode},'')).status,200);
+ assert.equal((await req('/api/redeem','POST',{mid:'demo-second',code:freshCode},'')).status,400);
+ assert.equal((await req('/api/event','POST',{id:'qa-visit-event',mid:'demo-second',kind:'tour',item:'route1'},'')).status,200);
+ assert.equal((await (await req(fresh+'analytics','GET',undefined,fm)).json()).routes.find(x=>x.item==='route1').n,1);
+ const savedVersion=(await (await req(fresh+'history','GET',undefined,fm)).json()).find(x=>x.action==='publish');
+ freshDraft=await (await req(fresh+'draft','GET',undefined,fe)).json();
+ freshDraft.pack.exhibits[0].title='Новый черновик';
+ freshSave=await req(fresh+'draft','PUT',freshDraft,fe);assert.equal(freshSave.status,200);
+ freshRevision=await freshSave.json();
+ const restored=await req(fresh+'restore','POST',{id:savedVersion.id,revision:freshRevision.revision},fm);assert.equal(restored.status,200);
+ assert.equal((await (await req(fresh+'draft','GET',undefined,fe)).json()).pack.exhibits[0].title,'Первый экспонат');
+ assert.equal((await req(fresh+'publish','POST',await restored.json(),fm)).status,200);
+ assert.ok((await (await req('/content/museums/demo-second/pack.json','GET',undefined,'')).json()).version>publishedFresh.version);
  assert.equal((await req('/api/logout','POST')).status,200);
  assert.equal((await req('/api/me')).status,401);
  console.log('PASS: draft, conflicts, publish, one-time QR, roles, cross-museum isolation, support, analytics.');
