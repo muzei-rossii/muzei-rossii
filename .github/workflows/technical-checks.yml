@@ -2,9 +2,9 @@ name: Technical checks
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, development]
+    branches: [main, development, cabinet-a, cabinet-b]
   push:
-    branches: [main, development]
+    branches: [main, development, cabinet-a, cabinet-b]
 permissions:
   contents: read
 jobs:
