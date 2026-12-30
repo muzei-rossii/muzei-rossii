@@ -5,7 +5,7 @@ const QR=require('qrcode');
 const {isPack,isCatalog}=require('../src/data/validate.ts');
 const root=path.resolve(__dirname,'..'), web=path.resolve(process.env.WEB_ROOT||path.join(root,'dist'));
 const db=new DatabaseSync(process.env.MUSEUM_DB||path.join(__dirname,'museum.sqlite'));
-db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS museums(id TEXT PRIMARY KEY,draft TEXT NOT NULL,published TEXT,revision INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS users(login TEXT PRIMARY KEY,hash TEXT NOT NULL,role TEXT NOT NULL,mid TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,login TEXT,expires INTEGER); CREATE TABLE IF NOT EXISTS revisions(id INTEGER PRIMARY KEY,mid TEXT,actor TEXT,action TEXT,created TEXT,pack TEXT); CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,mid TEXT,expires INTEGER,used INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,mid TEXT,kind TEXT,item TEXT,day TEXT); CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY,mid TEXT,contact TEXT,body TEXT,status TEXT DEFAULT 'new',created TEXT); CREATE TABLE IF NOT EXISTS reviews(mid TEXT PRIMARY KEY,revision INTEGER NOT NULL,actor TEXT NOT NULL,created TEXT NOT NULL);`);
+db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS museums(id TEXT PRIMARY KEY,draft TEXT NOT NULL,published TEXT,revision INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS users(login TEXT PRIMARY KEY,hash TEXT NOT NULL,role TEXT NOT NULL,mid TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,login TEXT,expires INTEGER); CREATE TABLE IF NOT EXISTS revisions(id INTEGER PRIMARY KEY,mid TEXT,actor TEXT,action TEXT,created TEXT,pack TEXT); CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,mid TEXT,expires INTEGER,used INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,mid TEXT,kind TEXT,item TEXT,day TEXT); CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY,mid TEXT,contact TEXT,body TEXT,status TEXT DEFAULT 'new',created TEXT); CREATE TABLE IF NOT EXISTS staff_invites(digest TEXT PRIMARY KEY,mid TEXT NOT NULL,role TEXT NOT NULL,created_by TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS reviews(mid TEXT PRIMARY KEY,revision INTEGER NOT NULL,actor TEXT NOT NULL,created TEXT NOT NULL);`);
 const base=JSON.parse(fs.readFileSync(path.join(root,'content/catalog.json')));
 const q=(sql,...args)=>db.prepare(sql).get(...args),all=(sql,...args)=>db.prepare(sql).all(...args),run=(sql,...args)=>db.prepare(sql).run(...args);
 // Check the revision under the same lock as the history and draft writes.
@@ -48,6 +48,8 @@ function mediaSources(pack){
  return {images,tracks};
 }
 const loginAttempts=new Map();
+const dummyHash=hash(crypto.randomBytes(32).toString('hex'));
+const inviteDigest=token=>crypto.createHash('sha256').update(token).digest('hex');
 function mediaExtension(type){return {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','audio/mpeg':'mp3'}[type]}
 function storeMedia(mid,type,bytes){
  const ext=mediaExtension(type);if(!ext)error(415,'Поддерживаются JPG, PNG, WebP и MP3');
@@ -84,6 +86,7 @@ setInterval(()=>{
  for(const map of [quotas,loginAttempts])for(const [k,v] of map)if(now-v.t>600000)map.delete(k);
  run('DELETE FROM sessions WHERE expires<=?',now);
  run('DELETE FROM codes WHERE expires<=? OR used=1',now);
+ run('DELETE FROM staff_invites WHERE expires<=?',now);
 },600000).unref();
 const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHeaderSize:16384},async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost'),p=url.pathname,m=req.method;
@@ -97,11 +100,26 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  if(req.headers['sec-fetch-site']==='cross-site')error(403,'Недопустимый источник');
  const upload=m==='POST'&&/^\/api\/museum\/[^/]+\/media$/.test(p)&&mediaExtension(req.headers['content-type']);
  if(Number(req.headers['content-length'])>(upload?maxMedia:2000000))error(413,'Слишком большой файл');
- const max=new Map([['/api/rating',10],['/api/request',5],['/api/event',120],['/api/redeem',20]]).get(p);
+ const max=new Map([['/api/rating',10],['/api/request',5],['/api/event',120],['/api/redeem',20],['/api/register',5]]).get(p);
  if(max){const key=p+client,now=Date.now();let v=quotas.get(key);if(!v||now-v.t>=60000)v={n:0,t:now};quotas.set(key,v);if(++v.n>max)error(429,'Попробуйте через минуту')}
  }
  if(p==='/api/status'&&m==='GET')return json(res,200,{museumCabinet:true});
- if(p==='/api/login'&&m==='POST'){const key=client,old=loginAttempts.get(key)||{n:0,t:Date.now()};if(Date.now()-old.t>600000){old.n=0;old.t=Date.now()}if(old.n>=12)error(429,'Попробуйте позже');const b=await body(req),u=q('SELECT * FROM users WHERE login=?',String(b.login||''));if(!u||typeof b.password!=='string'||b.password.length>256||!valid(b.password,u.hash)){old.n++;loginAttempts.set(key,old);error(401,'Неверный логин или пароль')}loginAttempts.delete(key);const token=crypto.randomBytes(32).toString('hex');run('INSERT INTO sessions VALUES (?,?,?)',token,u.login,Date.now()+43200000);res.setHeader('Set-Cookie','museum_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200'+(process.env.HTTPS_PROXY_MODE==='1'?'; Secure':''));return json(res,200,{login:u.login,role:u.role,mid:u.mid})}
+ if(p==='/api/login'&&m==='POST'){const key=client,old=loginAttempts.get(key)||{n:0,t:Date.now()};if(Date.now()-old.t>600000){old.n=0;old.t=Date.now()}if(old.n>=12)error(429,'Попробуйте позже');old.n++;loginAttempts.set(key,old);const b=await body(req),u=q('SELECT * FROM users WHERE login=?',typeof b.login==='string'&&b.login.length<=64?b.login:'');const matches=typeof b.password==='string'&&b.password.length<=256&&valid(b.password,u?.hash||dummyHash);if(!u||!matches)error(401,'Неверный логин или пароль');loginAttempts.delete(key);const token=crypto.randomBytes(32).toString('hex');run('INSERT INTO sessions VALUES (?,?,?)',token,u.login,Date.now()+43200000);res.setHeader('Set-Cookie','museum_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200'+(process.env.HTTPS_PROXY_MODE==='1'?'; Secure':''));return json(res,200,{login:u.login,role:u.role,mid:u.mid})}
+ if(p==='/api/register'&&m==='POST'){
+ const b=await body(req);
+ if(typeof b.token!=='string'||!/^[a-f0-9]{64}$/.test(b.token)||!safeId(b.login)||!newPassword(b.password))error(400,'Проверьте код приглашения, логин и пароль (9–256 символов)');
+ const digest=inviteDigest(b.token);
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  const invitation=q('SELECT * FROM staff_invites WHERE digest=? AND expires>?',digest,Date.now());
+  if(!invitation||!['editor','analyst'].includes(invitation.role)||!q('SELECT id FROM museums WHERE id=?',invitation.mid))error(400,'Приглашение недействительно или истекло');
+  if(q('SELECT login FROM users WHERE login=?',b.login))error(400,'Логин недоступен');
+  run('INSERT INTO users VALUES(?,?,?,?)',b.login,hash(b.password),invitation.role,invitation.mid);
+  run('DELETE FROM staff_invites WHERE digest=?',digest);
+  db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e}
+ return json(res,201,{ok:true})
+ }
  if(p==='/api/logout'&&m==='POST'){const token=(req.headers.cookie||'').match(/museum_session=([a-f0-9]{64})/);if(token)run('DELETE FROM sessions WHERE token=?',token[1]);res.setHeader('Set-Cookie','museum_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'+(process.env.HTTPS_PROXY_MODE==='1'?'; Secure':''));return json(res,200,{ok:true})}
  if(p==='/api/password'&&m==='POST'){
  const u=auth(req);if(!u)error(401,'Войдите');
@@ -136,7 +154,7 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  }));
  }
  if(p==='/api/museums'&&m==='POST'){const u=requireUser(req,null,[]),b=await body(req);if(b.lat===''||b.lon===''||b.lat==null||b.lon==null)error(400,'Укажите координаты');if(!safeId(b.id)||q('SELECT id FROM museums WHERE id=?',b.id))error(400,'Идентификатор недоступен');const pack={formatVersion:1,version:1,museum:{id:b.id,name:b.name,city:b.city,address:b.address,lat:Number(b.lat),lon:Number(b.lon)},halls:[],exhibits:[],tours:[],exhibitions:[]};if(!isPack(pack,b.id))error(400,'Проверьте название, адрес и координаты');run('INSERT INTO museums(id,draft) VALUES(?,?)',b.id,JSON.stringify(pack));return json(res,201,{ok:true})}
- match=p.match(/^\/api\/museum\/([^/]+)\/(draft|publish|review|history|restore|staff|codes|qr|media|analytics)$/);
+ match=p.match(/^\/api\/museum\/([^/]+)\/(draft|publish|review|history|restore|staff|invites|codes|qr|media|analytics)$/);
  if(match){const [,mid,action]=match,r=q('SELECT * FROM museums WHERE id=?',mid);if(!r)error(404,'Музей не найден');const u=requireUser(req,mid,action==='analytics'?['manager','editor','analyst']:['manager','editor']);if(action==='draft'&&m==='GET')return json(res,200,{pack:JSON.parse(r.draft),revision:r.revision,published:!!r.published,publishedVersion:r.published?JSON.parse(r.published).version:null,review:q('SELECT * FROM reviews WHERE mid=? AND revision=?',mid,r.revision)||null});
  if(action==='draft'&&m==='PUT'){const b=await body(req);if(!isPack(b.pack,mid))error(400,'Проверьте обязательные поля, ссылки, даты, уникальность ID');return json(res,200,withRevision(mid,b.revision,r=>{run('UPDATE museums SET draft=?,revision=revision+1 WHERE id=?',JSON.stringify(b.pack),mid);run('INSERT INTO revisions(mid,actor,action,created,pack) VALUES(?,?,?,?,?)',mid,u.login,'draft',iso(),r.draft);return {revision:r.revision+1}}))}
  if(action==='review'&&m==='POST'){const b=await body(req);return json(res,200,withRevision(mid,b.revision,r=>{
@@ -155,11 +173,24 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  pack.version=Math.max(pack.version,JSON.parse(r.published||'{"version":0}').version+1);const value=JSON.stringify(pack);run('UPDATE museums SET published=?,draft=?,revision=revision+1 WHERE id=?',value,value,mid);run('INSERT INTO revisions(mid,actor,action,created,pack) VALUES(?,?,?,?,?)',mid,u.login,'publish',iso(),value);return {revision:r.revision+1,pack}}))}
  if(action==='history'&&m==='GET')return json(res,200,all('SELECT id,actor,action,created FROM revisions WHERE mid=? ORDER BY id DESC LIMIT 100',mid))
  if(action==='restore'&&m==='POST'){const b=await body(req),v=q('SELECT pack FROM revisions WHERE mid=? AND id=?',mid,Number(b.id));if(!v)error(404,'Версия не найдена');return json(res,200,withRevision(mid,b.revision,r=>{run('INSERT INTO revisions(mid,actor,action,created,pack) VALUES(?,?,?,?,?)',mid,u.login,'before restore',iso(),r.draft);run('UPDATE museums SET draft=?,revision=revision+1 WHERE id=?',v.pack,mid);return {ok:true,revision:r.revision+1}}))}
+ if(action==='invites'){
+ if(!['platform','manager'].includes(u.role))error(403,'Только администратор музея');
+ if(m==='GET')return json(res,200,all('SELECT digest AS id,role,created_by,expires FROM staff_invites WHERE mid=? AND expires>? ORDER BY expires DESC',mid,Date.now()));
+ const b=await body(req);
+ if(m==='DELETE'){if(typeof b.id!=='string'||!/^[a-f0-9]{64}$/.test(b.id))error(400,'Некорректное приглашение');run('DELETE FROM staff_invites WHERE digest=? AND mid=?',b.id,mid);return json(res,200,{ok:true})}
+ if(m!=='POST')error(405,'Метод недоступен');
+ const role=b.role??'analyst';
+ if(!['editor','analyst'].includes(role))error(400,'Недопустимая роль');
+ if(q('SELECT count(*) n FROM staff_invites WHERE mid=? AND expires>?',mid,Date.now()).n>=20)error(429,'Слишком много действующих приглашений');
+ const token=crypto.randomBytes(32).toString('hex'),expires=Date.now()+86400000;
+ run('INSERT INTO staff_invites VALUES(?,?,?,?,?)',inviteDigest(token),mid,role,u.login,expires);
+ return json(res,201,{token,expires})
+ }
  if(action==='staff'){if(u.role==='editor')error(403,'Только администратор музея');if(m==='GET')return json(res,200,all('SELECT login,role FROM users WHERE mid=?',mid));const b=await body(req);
  if(m==='DELETE'){
  const target=q('SELECT role FROM users WHERE login=? AND mid=?',String(b.login),mid);
  if(!target||target.role==='platform'||u.login===b.login||(target.role==='manager'&&u.role!=='platform'))error(403,'Недостаточно прав');
- db.exec('BEGIN IMMEDIATE');try{run('DELETE FROM sessions WHERE login=?',b.login);run('DELETE FROM users WHERE login=? AND mid=?',b.login,mid);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+ db.exec('BEGIN IMMEDIATE');try{run('DELETE FROM sessions WHERE login=?',b.login);run('DELETE FROM staff_invites WHERE created_by=? AND mid=?',b.login,mid);run('DELETE FROM users WHERE login=? AND mid=?',b.login,mid);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  return json(res,200,{ok:true})}
  if(m==='PATCH'){
  const target=q('SELECT role FROM users WHERE login=? AND mid=?',String(b.login),mid);
