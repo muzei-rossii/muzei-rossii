@@ -1,0 +1,18 @@
+[Unit]
+Description=Install explicitly approved museum cabinet release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/node /usr/local/lib/museum/cabinet-deploy.cjs
+StateDirectory=museum-cabinet-deploy
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/ros-muzei/source/cabinet /var/lib/museum-cabinet-deploy
+TimeoutStartSec=10min
