@@ -32,6 +32,13 @@ const PROXY=process.env.HTTPS_PROXY_MODE==='1';
 const publicOrigin=process.env.MUSEUM_PUBLIC_ORIGIN;
 if(publicOrigin&&(!/^https:\/\/[^/]+$/i.test(publicOrigin)||new URL(publicOrigin).origin!==publicOrigin))throw Error('MUSEUM_PUBLIC_ORIGIN must be an HTTPS origin without a trailing slash');
 const origin=req=>publicOrigin||('http'+(PROXY?'s':'')+'://'+req.headers.host);
+// Only the two official visitor distribution hosts may call anonymous public APIs.
+// Cabinet login, drafts, users, invites, audit and analytics remain same-origin.
+const visitorOrigins=new Set(['https://muzei-rossii.github.io','https://muzei-rossii.gitverse.site']);
+const visitorWrites=new Set(['/api/event','/api/rating','/api/redeem','/api/request']);
+const visitorRead=p=>p==='/api/status'||p==='/content/catalog.json'||/^\/content\/museums\/[a-z0-9_-]+\/pack\.json$/i.test(p);
+function permitVisitorCors(res,requestOrigin){res.setHeader('Access-Control-Allow-Origin',requestOrigin);res.setHeader('Vary','Origin');}
+
 const maxMedia=32_000_000,maxImage=12_000_000;
 const mediaQuota=Number(process.env.MUSEUM_MEDIA_QUOTA_BYTES||2_000_000_000);
 if(!Number.isSafeInteger(mediaQuota)||mediaQuota<maxMedia)throw Error('Invalid MUSEUM_MEDIA_QUOTA_BYTES');
@@ -101,9 +108,17 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  res.setHeader('Referrer-Policy','no-referrer');
  if(p.startsWith('/cabinet'))res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
  const client=process.env.HTTPS_PROXY_MODE==='1'&&req.socket.remoteAddress==='127.0.0.1'&&req.headers['x-real-ip']||req.socket.remoteAddress;
- if(m!=='GET'&&m!=='HEAD'&&req.headers.origin&&req.headers.origin!==origin(req))error(403,'Недопустимый источник');
+ const foreignVisitor=visitorOrigins.has(req.headers.origin),visitorWrite=foreignVisitor&&visitorWrites.has(p);
+ if(m==='OPTIONS'&&visitorWrite){
+   const requestedMethod=req.headers['access-control-request-method'];
+   const requestedHeaders=String(req.headers['access-control-request-headers']||'').toLowerCase().split(',').map(h=>h.trim()).filter(Boolean);
+   if(requestedMethod!=='POST'||requestedHeaders.some(h=>h!=='content-type'))error(403,'Недопустимый запрос');
+   permitVisitorCors(res,req.headers.origin);res.setHeader('Access-Control-Allow-Methods','POST');res.setHeader('Access-Control-Allow-Headers','Content-Type');res.setHeader('Access-Control-Max-Age','600');res.writeHead(204);return res.end();
+ }
+ if(foreignVisitor&&((m==='GET'&&visitorRead(p))||(m==='POST'&&visitorWrite)))permitVisitorCors(res,req.headers.origin);
+ if(m!=='GET'&&m!=='HEAD'&&req.headers.origin&&req.headers.origin!==origin(req)&&!(m==='POST'&&visitorWrite))error(403,'Недопустимый источник');
  if(p.startsWith('/api/')&&!['GET','HEAD'].includes(m)){
- if(req.headers['sec-fetch-site']==='cross-site')error(403,'Недопустимый источник');
+ if(req.headers['sec-fetch-site']==='cross-site'&&!(m==='POST'&&visitorWrite))error(403,'Недопустимый источник');
  const upload=m==='POST'&&/^\/api\/museum\/[^/]+\/media$/.test(p)&&mediaExtension(req.headers['content-type']);
  if(Number(req.headers['content-length'])>(upload?maxMedia:2000000))error(413,'Слишком большой файл');
  const max=new Map([['/api/rating',10],['/api/request',5],['/api/event',120],['/api/redeem',20],['/api/register',5]]).get(p);
@@ -239,7 +254,7 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  const {images,tracks}=r?.published?mediaSources(JSON.parse(r.published)):{images:[],tracks:[]};
  const published=[...images,...tracks].includes('media/'+t[2]);
  const canPreview=u&&(u.role==='platform'||(u.mid===t[1]&&['editor','manager'].includes(u.role)));
- if(published||canPreview){res.setHeader('Cross-Origin-Resource-Policy','same-origin');if(serve(res,mediaRoot,t[1]+'/'+t[2],req))return}error(404,'Нет файла')}}
+ if(published||canPreview){res.setHeader('Cross-Origin-Resource-Policy',published?'cross-origin':'same-origin');if(published&&foreignVisitor)permitVisitorCors(res,req.headers.origin);if(serve(res,mediaRoot,t[1]+'/'+t[2],req))return}error(404,'Нет файла')}}
  if(p.startsWith('/api/')||p.startsWith('/content/'))error(404,'Нет такого метода');
  if(p==='/cabinet'||p==='/cabinet/')return serve(res,__dirname,'index.html');
  if(p.startsWith('/cabinet/')){if(['app.js','style.css'].includes(p.slice(9))&&serve(res,__dirname,p.slice(9)))return;error(404,'Нет файла')}

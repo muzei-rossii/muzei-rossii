@@ -219,6 +219,29 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  assert.equal(publishedFresh.halls[0].plan,freshPhoto);
  assert.ok((await (await req('/content/catalog.json','GET',undefined,'')).json()).museums.some(m=>m.id==='demo-second'));
  assert.equal((await req(freshMediaUrl,'GET',undefined,'')).status,200);
+ // Cross-origin visitor access is explicit and never authorizes private cabinet APIs.
+ for(const visitorOrigin of ['https://muzei-rossii.github.io','https://muzei-rossii.gitverse.site']){
+   const headers={Origin:visitorOrigin,'Sec-Fetch-Site':'cross-site'};
+   const catalogue=await fetch(base+'/content/catalog.json',{headers});
+   assert.equal(catalogue.headers.get('access-control-allow-origin'),visitorOrigin);
+   assert.equal(catalogue.headers.get('access-control-allow-credentials'),null);
+   const asset=await fetch(base+freshMediaUrl,{headers});
+   assert.equal(asset.headers.get('access-control-allow-origin'),visitorOrigin);
+   assert.equal(asset.headers.get('cross-origin-resource-policy'),'cross-origin');
+   const preflight=await fetch(base+'/api/event',{method:'OPTIONS',headers:{...headers,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});
+   assert.equal(preflight.status,204);assert.equal(preflight.headers.get('access-control-allow-origin'),visitorOrigin);
+   const sent=await fetch(base+'/api/event',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({id:'cors-'+(visitorOrigin.includes('github')?'github':'gitverse'),mid:'demo-second',kind:'exhibit',item:'item1'})});
+   assert.equal(sent.status,200);assert.equal(sent.headers.get('access-control-allow-origin'),visitorOrigin);
+   const privateRead=await fetch(base+fresh+'draft',{headers:{...headers,Cookie:cookie}});
+   assert.equal(privateRead.headers.get('access-control-allow-origin'),null);
+   const privateWrite=await fetch(base+fresh+'staff',{method:'POST',headers:{...headers,Cookie:cookie,'Content-Type':'application/json'},body:'{}'});
+   assert.equal(privateWrite.status,403);
+ }
+ const rejectedCors=await fetch(base+'/api/event',{method:'OPTIONS',headers:{Origin:'https://unrelated.invalid','Access-Control-Request-Method':'POST'}});
+ assert.equal(rejectedCors.status,403);
+ const rejectedPrivate=await fetch(base+fresh+'staff',{method:'OPTIONS',headers:{Origin:'https://muzei-rossii.github.io','Access-Control-Request-Method':'POST'}});
+ assert.equal(rejectedPrivate.status,403);
+
  assert.equal((await req(fresh+'qr','POST',{id:'item1'},fe)).status,200);
  const freshCodeResponse=await req(fresh+'codes','POST',{},fm);assert.equal(freshCodeResponse.status,200);
  const freshCode=(await freshCodeResponse.json()).code;
