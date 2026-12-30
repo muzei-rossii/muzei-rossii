@@ -33,7 +33,7 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    assert.equal(await page.locator('#f-staff-password').inputValue(),'');
    await page.fill('#f-staff-login','manual-employee-'+width);
    await page.fill('#f-staff-password',password);
-   await page.selectOption('#staff select[name="role"]','analyst');
+   assert.equal(await page.locator('#staff select[name="role"]').inputValue(),'analyst');
    await page.locator('#staff button[type=submit], #staff button:not([type])').click();
    await page.getByText('manual-employee-'+width,{exact:true}).waitFor();
    await page.locator('#invite-form button').click();
