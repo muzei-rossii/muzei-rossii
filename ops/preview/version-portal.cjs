@@ -3,6 +3,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const { URL } = require('node:url');
+const path = require('node:path');
 const versions = [
   { id: 'release', name: 'Чистовая', branch: 'cabinet-release', note: 'Стабильный кабинет' },
   { id: 'a', name: 'Версия А', branch: 'cabinet-a', note: 'Роман и ChatGPT' },
@@ -35,11 +36,13 @@ function validateConfig(config) {
       origins.add(o);
     }
     // Never direct the developer to the production URL; a read-only demo mirror is required.
-    if (v.id === 'release' && ownerUrl && developerUrl && new URL(ownerUrl).origin === new URL(developerUrl).origin)
-      throw Error('Production and demo mirror must be separate');
+    if (v.id !== 'b' && ownerUrl && developerUrl && new URL(ownerUrl).origin === new URL(developerUrl).origin)
+      throw Error('Editable and read-only mirrors must be separate');
+    if (data.updateEnabled === true && (!ownerUrl || (v.id === 'b' && !developerUrl) || !config.updateSocket))
+      throw Error('Updates require configured destinations and worker');
     targets[v.id] = {ownerUrl, developerUrl, updateEnabled: data.updateEnabled === true};
   }
-  if (config.updateSocket && (typeof config.updateSocket !== 'string' || !config.updateSocket.startsWith('/run/')))
+  if (config.updateSocket && (typeof config.updateSocket !== 'string' || !config.updateSocket.startsWith('/run/') || path.posix.normalize(config.updateSocket) !== config.updateSocket || !config.updateSocket.endsWith('.sock')))
     throw Error('Update service must use a private Unix socket');
   return {...config,owners,developers,versions:targets};
 }
@@ -72,15 +75,16 @@ function requestUpdate(socket,id,user) {
 function createHandler(c, enqueue=requestUpdate) {
   return async(req,res)=>{
     // The proxy must authenticate and overwrite X-Museum-User. Never expose this socket publicly.
-    const user=req.headers['x-museum-user'], role=roleFor(c,user);
+    const identities=req.headersDistinct?.['x-museum-user'];
+    const user=identities?.length===1?identities[0]:undefined, role=roleFor(c,user);
     if(!role) return send(res,403,'Доступ запрещён');
     if(req.url==='/'&&req.method==='GET') return send(res,200,page(c,role));
     const match=/^\/update\/(release|a|b)$/.exec(req.url);
     if(!match||req.method!=='POST') return send(res,404,'Не найдено');
-    if(req.headers.origin!==c.origin||!canUpdate(role,match[1])) return send(res,403,'Доступ запрещён');
+    if(req.headersDistinct?.origin?.length!==1||req.headers.origin!==c.origin||!canUpdate(role,match[1])) return send(res,403,'Доступ запрещён');
     if(!c.updateSocket||!c.versions[match[1]].updateEnabled) return send(res,503,page(c,role,'Механизм обновления пока недоступен.'));
     try { await enqueue(c.updateSocket,match[1],user); return send(res,202,page(c,role,'Запрос на обновление принят. Это ещё не означает, что новая версия установлена.')); }
-    catch { return send(res,503,page(c,role,'Не удалось передать запрос. Действующий кабинет не изменён.')); }
+    catch { return send(res,503,page(c,role,'Подтверждение очереди не получено. Проверьте состояние обновления перед повтором.')); }
   };
 }
 if (require.main===module) {
