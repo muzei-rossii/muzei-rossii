@@ -56,3 +56,9 @@ test('Безопасность QR: никакой произвольной сх�
 test('Музейный пакет принимает только защищенные внешние медиа и ссылки',()=>{
  for(const target of ['http://example.test/a.jpg','javascript:alert(1)','https://example.test/has space']){const x=copy(pack);x.exhibits[0].photos=[{src:target}];assert.equal(isPack(x,'tv'),false);}
 });
+
+test('Пакет принимает текстовые условия посещения и отклоняет неверные типы',()=>{
+ const x=copy(pack);Object.assign(x.museum,{price:'По записи',access:'Тестовый пропуск',accessibility:'Тестовая доступность'});
+ assert.equal(isPack(x,'tv'),true);
+ for(const field of ['price','access','accessibility']){const broken=copy(x);broken.museum[field]={};assert.equal(isPack(broken,'tv'),false);}
+});

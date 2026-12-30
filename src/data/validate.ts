@@ -34,7 +34,7 @@ export function isCatalog(v: unknown): v is Catalog {
 
 export function isPack(v: unknown, museumId: string, local = false): v is Pack {
   if (!obj(v) || !format(v.formatVersion) || !integer(v.version, 1) || !museum(v.museum) || v.museum.id !== museumId ||
-      !strings(v.museum, ['hours', 'phone', 'note']) || !optional(v.museum.site, https) || !optional(v.museum.ticketsUrl, https) || !optional(v.museum.cover, (p) => photo(p, local)) ||
+      !strings(v.museum, ['hours', 'phone', 'note', 'price', 'access', 'accessibility']) || !optional(v.museum.site, https) || !optional(v.museum.ticketsUrl, https) || !optional(v.museum.cover, (p) => photo(p, local)) ||
       !unique(v.halls) || !v.halls.every(h=>title(h)&&optional(h.plan,p=>media(p,local))) || !unique(v.exhibits) || !unique(v.tours) || !unique(v.exhibitions)) return false;
   const halls = new Set(v.halls.map((h) => h.id));
   const exhibits = new Set(v.exhibits.map((e) => e.id));

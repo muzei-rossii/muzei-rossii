@@ -179,13 +179,24 @@ export default function MuseumScreen() {
     ]);
   };
 
-  const statusLine = [m.district, entry?.dist != null ? formatDistance(entry.dist) : null, m.hours].filter(Boolean).join(' · ');
+  const statusLine = [m.district, entry?.dist != null ? formatDistance(entry.dist) : null].filter(Boolean).join(' · ');
+  const visitInfo=[
+    ['Режим работы',m.hours],['Посещение и пропускной режим',m.access],
+    ['Стоимость билетов',m.price],['Доступность',m.accessibility],['Телефон',m.phone],['Дополнительно',m.note]
+  ].filter(([,value])=>!!value);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollViewWithHero hero={hero}>
         
         <MuseumAddress address={m.address} detail={statusLine} onRoute={()=>openRoute(m.lat,m.lon)}/>
+        <Card style={{marginTop:4,gap:10}}>
+          <T v="h3">Информация о музее</T>
+          {visitInfo.length===0&&<T color={c.muted}>Режим работы и условия посещения уточняются.</T>}
+          {visitInfo.map(([label,value])=><View key={label} style={{gap:3}}><T v="strong">{label}</T><T color={c.text2}>{value}</T></View>)}
+          {m.ticketsUrl&&<Row icon={ExternalLink} title="Билеты или запись" onPress={()=>Linking.openURL(m.ticketsUrl!)}/>}
+          {m.site&&<Row icon={ExternalLink} title="Сайт музея" onPress={()=>Linking.openURL(m.site!)}/>}
+        </Card>
         {progress && progTour && progTour.stops[progress.index] && <Card style={{marginTop:8,flexDirection:'row',gap:10,alignItems:'center'}} onPress={()=>router.push(`/exhibit/${id}/${progTour.stops[progress.index]}?tour=${progTour.id}&i=${progress.index}`)}><View style={{flex:1}}><T v="caption" color={c.muted}>Продолжить экскурсию</T><T v="strong">{progTour.title} · {progress.index+1} из {progTour.stops.length}</T></View><ChevronRight color={c.text}/></Card>}
         <View style={{flexDirection:width<360||state.largeText?'column':'row',alignItems:'stretch',gap:10,marginTop:12}}>
           <Pressable accessibilityRole="button" accessibilityLabel="Экскурсии" onPress={()=>router.push(`/tours/${id}`)} style={({pressed})=>({flex:1,minHeight:148,padding:18,borderRadius:18,backgroundColor:c.accent,justifyContent:'space-between',gap:14,opacity:pressed?.8:1})}>
@@ -203,14 +214,10 @@ export default function MuseumScreen() {
         <View style={{flexDirection:'row',gap:6,marginTop:12}}>
           <QuickAction icon={Download} title={offline?'Скачано':'Скачать для офлайна'} onPress={()=>setOfflineOpen(!offlineOpen)}/>
           {guide&&<QuickAction icon={Users} title="Живой гид" onPress={()=>router.push(`/guide/${id}`)}/>}
-          <QuickAction icon={Info} title="О музее" onPress={()=>setMore(!more)}/>
+          {m.about&&<QuickAction icon={Info} title="О музее" onPress={()=>setMore(!more)}/>} 
         </View>
         {offlineOpen&&<Card style={{marginTop:8,gap:10}}><T v="h3">{offline?'Музей скачан':'Данные музея'}</T><T color={c.muted}>{offline?('Версия '+pack.version):('Тексты доступны без интернета · '+(formatBytes(entry?.packBytes)||'меньше 1 МБ'))}</T>{offline?<><Btn title={updateAvailable?'Обновить':'Проверить обновления'} kind="dark" loading={!!dl} onPress={updateAvailable?startDownload:reloadCatalog}/><Btn title="Удалить скачанные данные" kind="dark" onPress={remove}/></>:<Btn title={dl||'Скачать'} loading={!!dl} onPress={startDownload}/>}</Card>}
-        {more&&<Card style={{marginTop:8,gap:10}}>{m.about&&<T color={c.text2}>{m.about}</T>}
-
-          {m.ticketsUrl&&<Row icon={ExternalLink} title="Билеты" onPress={()=>Linking.openURL(m.ticketsUrl!)}/>}
-          {m.site&&<Row icon={ExternalLink} title="Сайт музея" onPress={()=>Linking.openURL(m.site!)}/>}
-        </Card>}
+        {more&&m.about&&<Card style={{marginTop:8,gap:10}}><T color={c.text2}>{m.about}</T></Card>}
         <PlanButton id={id}/>
         {passport}
         {pack.exhibits.some((e) => e.draft) && (

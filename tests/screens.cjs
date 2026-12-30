@@ -20,6 +20,12 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.addInitScript(theme=>{if(window===window.top){const key='test-museum/state/v2';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),theme,...(location.pathname==='/collection/passport'?{journal:[{mid:'tv',kind:'visit',title:'Посещение',date:'26.12.2026'}]}:{})}))}},colorScheme);
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
+ await p.route('**/content/museums/tv/pack.json',async route=>{
+  const response=await route.fetch();
+  if(!response.ok())return route.fulfill({response});
+  const data=await response.json();Object.assign(data.museum,{access:'Тестовое условие пропуска',price:'Тестовая стоимость',accessibility:'Тестовая доступность'});
+  await route.fulfill({response,json:data});
+ });
  for(const route of ['welcome','camera','support','home','museum/tv','demo','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','collection/passport','cabinet/']){
  await p.goto('http://127.0.0.1:8787/'+route,{waitUntil:'domcontentloaded'});
  if(route==='cabinet/'){
@@ -33,6 +39,13 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.evaluate(()=>document.fonts.ready);
  const name=width+'-'+route.split('?')[0].replaceAll('/','-');
  await p.screenshot({path:'screens/'+name+'.png'});
+ if(route==='home')await p.getByRole('button',{name:'Рядом со мной'}).waitFor();
+ if(route==='museum/tv'){
+  await p.getByText('Информация о музее',{exact:true}).waitFor();
+  await p.getByText('Тестовое условие пропуска',{exact:true}).waitFor();
+  await p.getByText('Тестовая стоимость',{exact:true}).waitFor();
+  await p.getByText('Тестовая доступность',{exact:true}).waitFor();
+ }
  if(route==='demo'){
   const journal=()=>p.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('test-museum/state/v2')).journal??[]));
   const before=await journal();

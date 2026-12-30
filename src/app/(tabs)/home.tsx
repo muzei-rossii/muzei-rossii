@@ -19,7 +19,8 @@ import { CatalogMuseum } from '@/data/types';
 export default function Home(){
  const c=useColors(), insets=useSafeAreaInsets();
  const {state,set}=useStore(),{catalog,source}=useCatalog(),{geo,ask}=useGeo(state.useLocation);
- const [filter,setFilter]=useState<MuseumFilter>('all');
+ const [filter,setFilter]=useState<MuseumFilter>('all'),[locating,setLocating]=useState(false);
+ const nearby=async()=>{if(locating||geo.status==='loading')return;setFilter('all');setLocating(true);try{if(geo.status==='ok')await refreshLocation();else set({useLocation:await ask()});}finally{setLocating(false);}};
  useFocusEffect(React.useCallback(()=>{if(state.useLocation)void refreshLocation();},[state.useLocation]));
  const museums=useMemo(()=>catalog?withDistance(catalog.museums.filter(m=>m.city===state.city),geo):[],[catalog,geo,state.city]);
  const {width}=useWindowDimensions();
@@ -57,6 +58,7 @@ export default function Home(){
    <Pressable accessibilityRole="button" accessibilityLabel={'Город: '+state.city+'. Сменить'} onPress={()=>router.push('/city')} style={{minHeight:48,flexDirection:'row',gap:5,alignItems:'center',paddingHorizontal:6}}><MapPin size={16} color={c.muted}/><T v="strong">{state.city}</T><ChevronDown size={15} color={c.muted}/></Pressable>
   </View>
   <View style={{flexDirection:'row',gap:9,marginBottom:6}}>
+   <Pressable accessibilityRole="button" accessibilityLabel="Рядом со мной" accessibilityState={{disabled:locating||geo.status==='loading'}} disabled={locating||geo.status==='loading'} onPress={nearby} style={{width:56,minHeight:46,borderRadius:14,backgroundColor:c.surface2,alignItems:'center',justifyContent:'center',gap:2}}><Navigation2 size={19} color={geo.status==='ok'?c.accent:c.text}/><T v="caption" color={c.text} style={{fontSize:10}}>{locating||geo.status==='loading'?'Ищем…':'Рядом'}</T></Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel="Музей или экспонат" onPress={()=>router.push('/museums?focus=1')} style={{flex:1,minHeight:46,borderRadius:14,backgroundColor:c.surface,flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:13}}><Search size={20} color={c.muted}/><T color={c.muted} style={{flex:1}} numberOfLines={1}>Музей или экспонат</T></Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel="Карта музеев" onPress={()=>router.push('/map')} style={{width:46,minHeight:46,borderRadius:14,backgroundColor:c.surface2,alignItems:'center',justifyContent:'center'}}><MapIcon size={22} color={c.text}/></Pressable>
   </View>
@@ -74,9 +76,9 @@ export default function Home(){
   </Pressable>}
   <Pressable accessibilityRole="button" onPress={()=>router.push('/exhibitions')} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:18,borderBottomWidth:1,borderColor:c.line,marginTop:4}}><View style={{width:56,height:66,overflow:"hidden",borderRadius:7,backgroundColor:"#470E24",justifyContent:"center",alignItems:"center"}}>{[0,1,2,3,4,5].map(i=><View key={i} style={{position:"absolute",width:32+i*8,height:48+i*8,borderRadius:90,borderColor:"#FF93AC",borderWidth:1.2,top:4+i*2,left:6+i*2,transform:[{rotate:"32deg"}]}}/> )}</View><View style={{flex:1}}><T v="strong">Выставки</T><T v="small" color={c.muted}>Афиша музеев города</T></View><ChevronRight size={19} color={c.muted}/></Pressable>
 
-  {(list.length!==1||!state.useLocation||geo.status==='denied'||geo.status==='error')&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16,marginBottom:10,gap:8}}>
+  {list.length>1&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16,marginBottom:10,gap:8}}>
    <T v="name" style={{fontSize:20,lineHeight:26,letterSpacing:-.5,flex:1}}>{list.length>1?'Ещё в городе':list.length===1?'Поиск рядом':geo.status==='ok'?'Музеи рядом':'Музеи города'}</T>
-   {(!state.useLocation||geo.status==='denied'||geo.status==='error')?<Pressable accessibilityRole="button" accessibilityLabel="Включить поиск рядом" onPress={async()=>set({useLocation:await ask()})} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:44}}><Navigation2 size={15} color={c.accent}/><T v="caption">{width<360?'Рядом':'Рядом со мной'}</T></Pressable>:<T v="caption" color={c.muted}>{geo.status==='loading'?'Ищем…':Math.max(0,list.length-1)}</T>}
+   {geo.status==='ok'&&<T v="caption" color={c.muted}>{Math.max(0,list.length-1)}</T>}
   </View>}
   {!catalog?<T color={c.muted}>Загружаем музеи…</T>:!list.length?<EmptyState icon={Search} title="Нет музеев в этой категории" text="Попробуйте другой фильтр."/>:<View style={{flexDirection:'row',flexWrap:'wrap',marginHorizontal:-6}}>{list.slice(1).map(m=>card(m))}</View>}
   {source==='bundled'&&<EmptyState icon={MapIcon} title="Встроенный каталог" text="Показываем сохранённые сведения о музеях."/>}
