@@ -6,8 +6,14 @@ const {isPack,isCatalog}=require('../src/data/validate.ts');
 const root=path.resolve(__dirname,'..'), web=path.resolve(process.env.WEB_ROOT||path.join(root,'dist'));
 const db=new DatabaseSync(process.env.MUSEUM_DB||path.join(__dirname,'museum.sqlite'));
 db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS museums(id TEXT PRIMARY KEY,draft TEXT NOT NULL,published TEXT,revision INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS users(login TEXT PRIMARY KEY,hash TEXT NOT NULL,role TEXT NOT NULL,mid TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,login TEXT,expires INTEGER); CREATE TABLE IF NOT EXISTS revisions(id INTEGER PRIMARY KEY,mid TEXT,actor TEXT,action TEXT,created TEXT,pack TEXT); CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,mid TEXT,expires INTEGER,used INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,mid TEXT,kind TEXT,item TEXT,day TEXT); CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY,mid TEXT,contact TEXT,body TEXT,status TEXT DEFAULT 'new',created TEXT); CREATE TABLE IF NOT EXISTS staff_invites(digest TEXT PRIMARY KEY,mid TEXT NOT NULL,role TEXT NOT NULL,created_by TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS reviews(mid TEXT PRIMARY KEY,revision INTEGER NOT NULL,actor TEXT NOT NULL,created TEXT NOT NULL);`);
+// Additive tables preserve compatibility with the earlier cabinet and existing accounts.
+db.exec(`CREATE TABLE IF NOT EXISTS staff_last_login(login TEXT PRIMARY KEY, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS staff_audit(id INTEGER PRIMARY KEY, mid TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, created TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS staff_audit_museum ON staff_audit(mid,id);`);
 const base=JSON.parse(fs.readFileSync(path.join(root,'content/catalog.json')));
 const q=(sql,...args)=>db.prepare(sql).get(...args),all=(sql,...args)=>db.prepare(sql).all(...args),run=(sql,...args)=>db.prepare(sql).run(...args);
+function audit(mid,actor,action,target){if(mid)run('INSERT INTO staff_audit(mid,actor,action,target,created) VALUES(?,?,?,?,?)',mid,actor,action,target,iso())}
+function transaction(work){db.exec('BEGIN IMMEDIATE');try{const result=work();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}
 // Check the revision under the same lock as the history and draft writes.
 function withRevision(mid,revision,change){
  db.exec('BEGIN IMMEDIATE');
@@ -104,7 +110,7 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  if(max){const key=p+client,now=Date.now();let v=quotas.get(key);if(!v||now-v.t>=60000)v={n:0,t:now};quotas.set(key,v);if(++v.n>max)error(429,'Попробуйте через минуту')}
  }
  if(p==='/api/status'&&m==='GET')return json(res,200,{museumCabinet:true});
- if(p==='/api/login'&&m==='POST'){const key=client,old=loginAttempts.get(key)||{n:0,t:Date.now()};if(Date.now()-old.t>600000){old.n=0;old.t=Date.now()}if(old.n>=12)error(429,'Попробуйте позже');old.n++;loginAttempts.set(key,old);const b=await body(req),u=q('SELECT * FROM users WHERE login=?',typeof b.login==='string'&&b.login.length<=64?b.login:'');const matches=typeof b.password==='string'&&b.password.length<=256&&valid(b.password,u?.hash||dummyHash);if(!u||!matches)error(401,'Неверный логин или пароль');loginAttempts.delete(key);const token=crypto.randomBytes(32).toString('hex');run('INSERT INTO sessions VALUES (?,?,?)',token,u.login,Date.now()+43200000);res.setHeader('Set-Cookie','museum_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200'+(process.env.HTTPS_PROXY_MODE==='1'?'; Secure':''));return json(res,200,{login:u.login,role:u.role,mid:u.mid})}
+ if(p==='/api/login'&&m==='POST'){const key=client,old=loginAttempts.get(key)||{n:0,t:Date.now()};if(Date.now()-old.t>600000){old.n=0;old.t=Date.now()}if(old.n>=12)error(429,'Попробуйте позже');old.n++;loginAttempts.set(key,old);const b=await body(req),u=q('SELECT * FROM users WHERE login=?',typeof b.login==='string'&&b.login.length<=64?b.login:'');const matches=typeof b.password==='string'&&b.password.length<=256&&valid(b.password,u?.hash||dummyHash);if(!u||!matches)error(401,'Неверный логин или пароль');loginAttempts.delete(key);const token=crypto.randomBytes(32).toString('hex');transaction(()=>{run('INSERT INTO sessions VALUES (?,?,?)',token,u.login,Date.now()+43200000);run('INSERT OR REPLACE INTO staff_last_login VALUES(?,?)',u.login,iso());audit(u.mid,u.login,'login',u.login)});res.setHeader('Set-Cookie','museum_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200'+(process.env.HTTPS_PROXY_MODE==='1'?'; Secure':''));return json(res,200,{login:u.login,role:u.role,mid:u.mid})}
  if(p==='/api/register'&&m==='POST'){
  const b=await body(req);
  if(typeof b.token!=='string'||!/^[a-f0-9]{64}$/.test(b.token)||!safeId(b.login)||!newPassword(b.password))error(400,'Проверьте код приглашения, логин и пароль (9–256 символов)');
@@ -115,7 +121,7 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
   if(!invitation||!['editor','analyst'].includes(invitation.role)||!q('SELECT id FROM museums WHERE id=?',invitation.mid))error(400,'Приглашение недействительно или истекло');
   if(q('SELECT login FROM users WHERE login=?',b.login))error(400,'Логин недоступен');
   run('INSERT INTO users VALUES(?,?,?,?)',b.login,hash(b.password),invitation.role,invitation.mid);
-  run('DELETE FROM staff_invites WHERE digest=?',digest);
+  run('DELETE FROM staff_invites WHERE digest=?',digest);audit(invitation.mid,b.login,'register',invitation.role);
   db.exec('COMMIT');
  }catch(e){db.exec('ROLLBACK');throw e}
  return json(res,201,{ok:true})
@@ -154,7 +160,7 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  }));
  }
  if(p==='/api/museums'&&m==='POST'){const u=requireUser(req,null,[]),b=await body(req);if(b.lat===''||b.lon===''||b.lat==null||b.lon==null)error(400,'Укажите координаты');if(!safeId(b.id)||q('SELECT id FROM museums WHERE id=?',b.id))error(400,'Идентификатор недоступен');const pack={formatVersion:1,version:1,museum:{id:b.id,name:b.name,city:b.city,address:b.address,lat:Number(b.lat),lon:Number(b.lon)},halls:[],exhibits:[],tours:[],exhibitions:[]};if(!isPack(pack,b.id))error(400,'Проверьте название, адрес и координаты');run('INSERT INTO museums(id,draft) VALUES(?,?)',b.id,JSON.stringify(pack));return json(res,201,{ok:true})}
- match=p.match(/^\/api\/museum\/([^/]+)\/(draft|publish|review|history|restore|staff|invites|codes|qr|media|analytics)$/);
+ match=p.match(/^\/api\/museum\/([^/]+)\/(draft|publish|review|history|restore|staff|staff-audit|invites|codes|qr|media|analytics)$/);
  if(match){const [,mid,action]=match,r=q('SELECT * FROM museums WHERE id=?',mid);if(!r)error(404,'Музей не найден');const u=requireUser(req,mid,action==='analytics'?['manager','editor','analyst']:['manager','editor']);if(action==='draft'&&m==='GET')return json(res,200,{pack:JSON.parse(r.draft),revision:r.revision,published:!!r.published,publishedVersion:r.published?JSON.parse(r.published).version:null,review:q('SELECT * FROM reviews WHERE mid=? AND revision=?',mid,r.revision)||null});
  if(action==='draft'&&m==='PUT'){const b=await body(req);if(!isPack(b.pack,mid))error(400,'Проверьте обязательные поля, ссылки, даты, уникальность ID');return json(res,200,withRevision(mid,b.revision,r=>{run('UPDATE museums SET draft=?,revision=revision+1 WHERE id=?',JSON.stringify(b.pack),mid);run('INSERT INTO revisions(mid,actor,action,created,pack) VALUES(?,?,?,?,?)',mid,u.login,'draft',iso(),r.draft);return {revision:r.revision+1}}))}
  if(action==='review'&&m==='POST'){const b=await body(req);return json(res,200,withRevision(mid,b.revision,r=>{
@@ -176,32 +182,44 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  if(action==='invites'){
  if(!['platform','manager'].includes(u.role))error(403,'Только администратор музея');
  if(m==='GET')return json(res,200,all('SELECT digest AS id,role,created_by,expires FROM staff_invites WHERE mid=? AND expires>? ORDER BY expires DESC',mid,Date.now()));
- const b=await body(req);
- if(m==='DELETE'){if(typeof b.id!=='string'||!/^[a-f0-9]{64}$/.test(b.id))error(400,'Некорректное приглашение');run('DELETE FROM staff_invites WHERE digest=? AND mid=?',b.id,mid);return json(res,200,{ok:true})}
+ const b=await body(req);requireUser(req,mid,['manager']);
+ if(m==='DELETE'){if(typeof b.id!=='string'||!/^[a-f0-9]{64}$/.test(b.id))error(400,'Некорректное приглашение');transaction(()=>{if(run('DELETE FROM staff_invites WHERE digest=? AND mid=?',b.id,mid).changes)audit(mid,u.login,'invite_revoke','')});return json(res,200,{ok:true})}
  if(m!=='POST')error(405,'Метод недоступен');
  const role=b.role??'analyst';
  if(!['editor','analyst'].includes(role))error(400,'Недопустимая роль');
  if(q('SELECT count(*) n FROM staff_invites WHERE mid=? AND expires>?',mid,Date.now()).n>=20)error(429,'Слишком много действующих приглашений');
  const token=crypto.randomBytes(32).toString('hex'),expires=Date.now()+86400000;
- run('INSERT INTO staff_invites VALUES(?,?,?,?,?)',inviteDigest(token),mid,role,u.login,expires);
+ transaction(()=>{run('INSERT INTO staff_invites VALUES(?,?,?,?,?)',inviteDigest(token),mid,role,u.login,expires);audit(mid,u.login,'invite',role)});
  return json(res,201,{token,expires})
  }
- if(action==='staff'){if(u.role==='editor')error(403,'Только администратор музея');if(m==='GET')return json(res,200,all('SELECT login,role FROM users WHERE mid=?',mid));const b=await body(req);
+ if(action==='staff-audit'){if(!['platform','manager'].includes(u.role))error(403,'Только администратор музея');if(m!=='GET')error(405,'Метод недоступен');return json(res,200,all('SELECT actor,action,target,created FROM staff_audit WHERE mid=? ORDER BY id DESC LIMIT 100',mid))}
+ if(action==='staff'){if(u.role==='editor')error(403,'Только администратор музея');if(m==='GET')return json(res,200,all('SELECT users.login,role,staff_last_login.created AS lastLogin FROM users LEFT JOIN staff_last_login USING(login) WHERE mid=? ORDER BY users.login',mid));const b=await body(req);
+ // Authorize again after asynchronous request parsing, before mutating staff.
+ const actor=requireUser(req,mid,['manager']);
+ if(m==='PUT'){
+ const target=q('SELECT role FROM users WHERE login=? AND mid=?',String(b.login),mid);
+ if(!target||target.role==='platform'||actor.login===b.login||(target.role==='manager'&&actor.role!=='platform'))error(403,'Недостаточно прав');
+ if(b.operation==='endSessions'){transaction(()=>{run('DELETE FROM sessions WHERE login=?',b.login);audit(mid,actor.login,'end_sessions',b.login)});return json(res,200,{ok:true})}
+ if(b.operation!=='role'||!['manager','editor','analyst'].includes(b.role))error(400,'Недопустимая роль');
+ if(b.role==='manager'&&actor.role!=='platform')error(403,'Руководителя назначает администратор платформы');
+ if(target.role!==b.role)transaction(()=>{run('UPDATE users SET role=? WHERE login=? AND mid=?',b.role,b.login,mid);run('DELETE FROM sessions WHERE login=?',b.login);run('DELETE FROM staff_invites WHERE created_by=? AND mid=?',b.login,mid);audit(mid,actor.login,'role',b.login+' ('+target.role+' → '+b.role+')')});
+ return json(res,200,{ok:true});
+ }
  if(m==='DELETE'){
  const target=q('SELECT role FROM users WHERE login=? AND mid=?',String(b.login),mid);
  if(!target||target.role==='platform'||u.login===b.login||(target.role==='manager'&&u.role!=='platform'))error(403,'Недостаточно прав');
- db.exec('BEGIN IMMEDIATE');try{run('DELETE FROM sessions WHERE login=?',b.login);run('DELETE FROM staff_invites WHERE created_by=? AND mid=?',b.login,mid);run('DELETE FROM users WHERE login=? AND mid=?',b.login,mid);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+ db.exec('BEGIN IMMEDIATE');try{run('DELETE FROM sessions WHERE login=?',b.login);run('DELETE FROM staff_invites WHERE created_by=? AND mid=?',b.login,mid);run('DELETE FROM users WHERE login=? AND mid=?',b.login,mid);run('DELETE FROM staff_last_login WHERE login=?',b.login);audit(mid,actor.login,'revoke',b.login);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  return json(res,200,{ok:true})}
  if(m==='PATCH'){
  const target=q('SELECT role FROM users WHERE login=? AND mid=?',String(b.login),mid);
  if(!target||target.role==='platform'||u.login===b.login||(target.role==='manager'&&u.role!=='platform'))error(403,'Недостаточно прав');
  if(!newPassword(b.password))error(400,'Пароль: 9–256 символов');
- db.exec('BEGIN IMMEDIATE');try{run('UPDATE users SET hash=? WHERE login=? AND mid=?',hash(b.password),b.login,mid);run('DELETE FROM sessions WHERE login=?',b.login);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+ db.exec('BEGIN IMMEDIATE');try{run('UPDATE users SET hash=? WHERE login=? AND mid=?',hash(b.password),b.login,mid);run('DELETE FROM sessions WHERE login=?',b.login);audit(mid,actor.login,'reset',b.login);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  return json(res,200,{ok:true});
  }
  if(m!=='POST')error(405,'Метод недоступен');
  if(b.role==='manager'&&u.role!=='platform')error(403,'Руководителя назначает администратор платформы');
- if(!safeId(b.login)||!['manager','editor','analyst'].includes(b.role)||typeof b.password!=='string'||b.password.length<9||b.password.length>256||q('SELECT login FROM users WHERE login=?',b.login))error(400,'Проверьте логин, роль и пароль (9+ символов)');run('INSERT INTO users VALUES(?,?,?,?)',b.login,hash(b.password),b.role,mid);return json(res,200,{ok:true})}
+ if(!safeId(b.login)||!['manager','editor','analyst'].includes(b.role)||typeof b.password!=='string'||b.password.length<9||b.password.length>256||q('SELECT login FROM users WHERE login=?',b.login))error(400,'Проверьте логин, роль и пароль (9+ символов)');transaction(()=>{run('INSERT INTO users VALUES(?,?,?,?)',b.login,hash(b.password),b.role,mid);audit(mid,actor.login,'create',b.login+' ('+b.role+')')});return json(res,200,{ok:true})}
  if(action==='codes'&&m==='POST'){if(!r.published)error(400,'Сначала опубликуйте музей');const code=crypto.randomBytes(16).toString('hex');run('INSERT INTO codes(code,mid,expires) VALUES(?,?,?)',code,mid,Date.now()+600000);const url='/visit/'+mid+'/'+code;return json(res,200,{code,expires:600,url,qr:await QR.toDataURL(origin(req)+url,{width:512,margin:4})})}
  if(action==='media'&&m==='POST'){
  const type=req.headers['content-type'];
