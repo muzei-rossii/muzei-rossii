@@ -1,0 +1,92 @@
+'use strict';
+// Run separately from all cabinet versions. Access only through an authenticated reverse proxy.
+const http = require('node:http');
+const fs = require('node:fs');
+const { URL } = require('node:url');
+const versions = [
+  { id: 'release', name: 'Чистовая', branch: 'cabinet-release', note: 'Стабильный кабинет' },
+  { id: 'a', name: 'Версия А', branch: 'cabinet-a', note: 'Роман и ChatGPT' },
+  { id: 'b', name: 'Версия Б', branch: 'cabinet-b', note: 'Друг и Claude' }
+];
+const repo = 'https://github.com/muzei-rossii/muzei-rossii';
+const escape = s => String(s).replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+function httpsUrl(value, originOnly=false) {
+  if (!value) return null;
+  const u = new URL(value);
+  if (u.protocol !== 'https:' || u.username || u.password ||
+      (originOnly && u.origin !== value)) throw Error('Invalid HTTPS URL');
+  return u.href;
+}
+function validateConfig(config) {
+  if (!config.origin || !Array.isArray(config.owners) || !config.owners.length ||
+      !Array.isArray(config.developers) || !config.versions) throw Error('Missing configuration');
+  httpsUrl(config.origin, true);
+  const owners = new Set(config.owners), developers = new Set(config.developers);
+  if ([...owners,...developers].some(x => typeof x !== 'string' || !/^[a-zA-Z0-9._-]{1,64}$/.test(x)) ||
+      [...owners].some(x => developers.has(x))) throw Error('Invalid account mapping');
+  const targets = {};
+  const origins = new Set([config.origin]);
+  for (const v of versions) {
+    const data = config.versions[v.id] || {};
+    const ownerUrl = httpsUrl(data.ownerUrl), developerUrl = httpsUrl(data.developerUrl);
+    const ownOrigins = new Set([ownerUrl,developerUrl].filter(Boolean).map(x => new URL(x).origin));
+    for (const o of ownOrigins) {
+      if (origins.has(o)) throw Error('Version origins must be isolated');
+      origins.add(o);
+    }
+    // Never direct the developer to the production URL; a read-only demo mirror is required.
+    if (v.id === 'release' && ownerUrl && developerUrl && new URL(ownerUrl).origin === new URL(developerUrl).origin)
+      throw Error('Production and demo mirror must be separate');
+    targets[v.id] = {ownerUrl, developerUrl, updateEnabled: data.updateEnabled === true};
+  }
+  if (config.updateSocket && (typeof config.updateSocket !== 'string' || !config.updateSocket.startsWith('/run/')))
+    throw Error('Update service must use a private Unix socket');
+  return {...config,owners,developers,versions:targets};
+}
+function roleFor(c,user) { return c.owners.has(user) ? 'owner' : c.developers.has(user) ? 'developer' : null; }
+function canUpdate(role,id) { return versions.some(v=>v.id===id) && (role==='owner' || (role==='developer'&&id==='b')); }
+function page(c,role,message='') {
+  const tiles = versions.map(v=>{
+    const d=c.versions[v.id], url=role==='owner'?d.ownerUrl:d.developerUrl;
+    const writable=canUpdate(role,v.id);
+    return '<section><h2>'+v.name+'</h2><p>'+v.note+'</p><p class="pill">'+(writable?'Разработка':'Просмотр')+'</p>'+
+      (url?'<a class="open" href="'+escape(url)+'" rel="noopener">Открыть кабинет</a>':'<p class="muted">Кабинет ещё не подключён</p>')+
+      '<a class="code" href="'+repo+'/tree/'+v.branch+'" rel="noopener">Код в GitHub</a>'+
+      (writable&&c.updateSocket&&d.updateEnabled?'<form action="/update/'+v.id+'" method="post"><button>Обновить сайт</button></form>':'')+
+      (writable&&(!c.updateSocket||!d.updateEnabled)?'<small>Обновление сервера ещё не подключено</small>':'')+'</section>';
+  }).join('');
+  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Версии кабинета · Музеи России</title><style>body{font-family:system-ui,sans-serif;background:#f3f5f8;color:#182b3e;margin:0}main{max-width:980px;margin:auto;padding:28px}h1{font-size:clamp(24px,4vw,36px)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}section{display:flex;flex-direction:column;gap:12px;padding:22px;border:1px solid #d5dee6;background:#fff;border-radius:16px}h2,p{margin:0}.pill{font-size:13px;font-weight:600;color:#285d67}.muted,small{color:#53677b}.open,button{padding:12px;border-radius:9px;background:#1d5560;color:#fff;text-decoration:none;text-align:center;border:0;font:inherit;cursor:pointer}.code{color:#285d67}button{width:100%;margin:0}aside{padding:12px;border:1px solid #b4ced5;background:#e8f4f4;border-radius:10px;margin-bottom:16px}a:focus-visible,button:focus-visible{outline:3px solid #e8ab3d;outline-offset:3px}</style></head><body><main><h1>Версии кабинета</h1><p>Музеи России · '+(role==='owner'?'Владелец':'Разработчик')+'</p><p style="margin:16px 0">Выберите кабинет для работы или сравнения.</p>'+(message?'<aside role="status">'+escape(message)+'</aside>':'')+'<div class="grid">'+tiles+'</div></main></body></html>';
+}
+function send(res,status,html) {
+  res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex,nofollow'});res.end(html);
+}
+function requestUpdate(socket,id,user) {
+  return new Promise((resolve,reject)=>{
+    const payload=JSON.stringify({version:id,actor:user});
+    const req=http.request({socketPath:socket,path:'/queue',method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(payload)},timeout:3000},res=>{
+      res.resume();res.once('end',()=>res.statusCode===202?resolve():reject(Error('Update service refused')));
+    });
+    req.once('timeout',()=>req.destroy(Error('Update service timed out')));req.once('error',reject);req.end(payload);
+  });
+}
+function createHandler(c, enqueue=requestUpdate) {
+  return async(req,res)=>{
+    // The proxy must authenticate and overwrite X-Museum-User. Never expose this socket publicly.
+    const user=req.headers['x-museum-user'], role=roleFor(c,user);
+    if(!role) return send(res,403,'Доступ запрещён');
+    if(req.url==='/'&&req.method==='GET') return send(res,200,page(c,role));
+    const match=/^\/update\/(release|a|b)$/.exec(req.url);
+    if(!match||req.method!=='POST') return send(res,404,'Не найдено');
+    if(req.headers.origin!==c.origin||!canUpdate(role,match[1])) return send(res,403,'Доступ запрещён');
+    if(!c.updateSocket||!c.versions[match[1]].updateEnabled) return send(res,503,page(c,role,'Механизм обновления пока недоступен.'));
+    try { await enqueue(c.updateSocket,match[1],user); return send(res,202,page(c,role,'Запрос на обновление принят. Это ещё не означает, что новая версия установлена.')); }
+    catch { return send(res,503,page(c,role,'Не удалось передать запрос. Действующий кабинет не изменён.')); }
+  };
+}
+if (require.main===module) {
+  const config=validateConfig(JSON.parse(fs.readFileSync(process.env.MUSEUM_PORTAL_CONFIG||'/etc/museum-portal/config.json','utf8')));
+  const socket=process.env.MUSEUM_PORTAL_SOCKET||'/run/museum-portal/portal.sock';
+  process.umask(0o007);
+  http.createServer(createHandler(config)).listen(socket);
+}
+module.exports={validateConfig,roleFor,canUpdate,createHandler,page};
