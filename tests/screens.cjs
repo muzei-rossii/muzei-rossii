@@ -13,6 +13,16 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
    await new Promise(resolve=>setTimeout(resolve,100));
  }
  if(!online)throw Error('Cabinet failed to start');
+ // Publish visiting metadata through the cabinet into the isolated test database.
+ const base='http://127.0.0.1:8787';
+ const login=await fetch(base+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:'admin',password})});
+ if(!login.ok)throw Error('Test fixture login failed: '+login.status);
+ const cookie=login.headers.get('set-cookie').split(';')[0];
+ const api=async(url,method='GET',body)=>{const response=await fetch(base+url,{method,headers:{'Content-Type':'application/json',Cookie:cookie},...(body===undefined?{}:{body:JSON.stringify(body)})});if(!response.ok)throw Error('Test fixture '+url+' '+response.status);return response.json()};
+ const draft=await api('/api/museum/tv/draft');Object.assign(draft.pack.museum,{access:'Тестовое условие пропуска',price:'Тестовая стоимость',accessibility:'Тестовая доступность'});
+ const saved=await api('/api/museum/tv/draft','PUT',draft);
+ await api('/api/museum/tv/publish','POST',{revision:saved.revision});
+ const published=await api('/content/museums/tv/pack.json');if(published.museum.access!=='Тестовое условие пропуска')throw Error('Test fixture was not published');
  fs.mkdirSync('screens',{recursive:true});
  for(const [width,height,colorScheme] of [[320,680,'light'],[390,844,'dark'],[768,1024,'light'],[1366,800,'light']]){
  const p=await browser.newPage({viewport:{width,height},colorScheme});
@@ -20,12 +30,6 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.addInitScript(theme=>{if(window===window.top){const key='test-museum/state/v2';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),theme,...(location.pathname==='/collection/passport'?{journal:[{mid:'tv',kind:'visit',title:'Посещение',date:'26.12.2026'}]}:{})}))}},colorScheme);
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- await p.route('**/content/museums/tv/pack.json',async route=>{
-  const response=await route.fetch();
-  if(!response.ok())return route.fulfill({response});
-  const data=await response.json();Object.assign(data.museum,{access:'Тестовое условие пропуска',price:'Тестовая стоимость',accessibility:'Тестовая доступность'});
-  await route.fulfill({response,json:data});
- });
  for(const route of ['welcome','camera','support','home','museum/tv','demo','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','collection/passport','cabinet/']){
  await p.goto('http://127.0.0.1:8787/'+route,{waitUntil:'domcontentloaded'});
  if(route==='cabinet/'){
