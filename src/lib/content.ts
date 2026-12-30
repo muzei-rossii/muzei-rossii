@@ -12,15 +12,21 @@ import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { Directory, File, Paths } from 'expo-file-system';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 
 import { Catalog, Pack, Photo } from '@/data/types';
 
 import { isCatalog, isPack } from '@/data/validate';
 
-const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin + pagesBase : '';
-export const CONTENT_URL = String(Constants.expoConfig?.extra?.contentUrl || (webOrigin ? webOrigin + '/content' : '')).replace(/\/$/, '');
-export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl || webOrigin || 'https://test-museum-rossii.netlify.app').replace(/\/$/, '');
+const webHost = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : '';
+const webOrigin = webHost ? webHost + pagesBase : '';
+const officialVisitorHosts=['https://muzei-rossii.github.io','https://muzei-rossii.gitverse.site'];
+const backendOrigin='https://ros-muzei.ru';
+// Native and official static distribution use the live public API; local QA stays isolated.
+const defaultSite=(!webOrigin||officialVisitorHosts.includes(webHost))?backendOrigin:webOrigin;
+export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl || defaultSite).replace(/\/$/, '');
+export const CONTENT_URL = String(Constants.expoConfig?.extra?.contentUrl || SITE_URL+'/content').replace(/\/$/, '');
 
 const BUNDLED_CATALOG: Catalog = require('../../content/catalog.json');
 const BUNDLED_PACKS: Record<string, Pack> = {
@@ -38,7 +44,7 @@ async function fetchJson<T>(url: string, timeoutMs = 6000): Promise<T> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${url}?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl.signal, redirect:'error', credentials: 'same-origin' });
+    const res = await fetch(`${url}?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl.signal, redirect:'error', credentials: 'omit' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw=await res.text();
     if(raw.length>2_000_000)throw new Error('Слишком большой музейный файл');
@@ -91,12 +97,11 @@ export async function loadCatalog(): Promise<{ data: Catalog; source: Source }> 
   try {
     const data = await fetchJson<Catalog>(`${CONTENT_URL}/catalog.json`);
     if (!isCatalog(data)) throw new Error('Некорректный каталог');
-    if (data.museums.some(m=>BUNDLED_CATALOG.museums.some(b=>b.id===m.id&&(b.packVersion??0)>(m.packVersion??0)))) return {data:BUNDLED_CATALOG,source:'bundled'};
     cacheWrite('catalog.json', data);
     return { data, source: 'network' };
   } catch {
     const cached = await cacheRead<Catalog>('catalog.json');
-    if (isCatalog(cached)&&!cached.museums.some(m=>BUNDLED_CATALOG.museums.some(b=>b.id===m.id&&(b.packVersion??0)>(m.packVersion??0)))) return { data: cached, source: 'cache' };
+    if (isCatalog(cached)) return { data: cached, source: 'cache' };
     return { data: BUNDLED_CATALOG, source: 'bundled' };
   }
 }
@@ -120,7 +125,7 @@ function packDirs(id: string): Directory[] {
 }
 
 export function isDownloaded(id: string) {
-  if (isWeb) {try{return !!globalThis.localStorage?.getItem(`${storagePrefix}/download/${id}`);}catch{return false;}}
+  if (isWeb) {try{return isPack(JSON.parse(globalThis.localStorage?.getItem(`${storagePrefix}/download/${id}`)??'null'),id);}catch{return false;}}
   return packDirs(id).some((d) => new File(d, 'pack.json').exists);
 }
 
@@ -140,17 +145,15 @@ async function readDownloaded(id: string): Promise<Pack | null> {
 export async function loadPack(id: string): Promise<{ data: Pack; source: Source } | null> {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id) || ['constructor', 'prototype', '__proto__'].includes(id)) return null;
   const downloaded = await readDownloaded(id);
-  const bundled=Object.prototype.hasOwnProperty.call(BUNDLED_PACKS,id)?BUNDLED_PACKS[id]:undefined;
-  if (downloaded && (!bundled||downloaded.version>=bundled.version)) return { data: downloaded, source: 'offline' };
+  if (downloaded) return { data: downloaded, source: 'offline' };
   try {
     const data = await fetchJson<Pack>(`${CONTENT_URL}/museums/${id}/pack.json`);
     if (!isPack(data, id)) throw new Error('Некорректные данные музея');
-    if(bundled&&data.version<bundled.version)return {data:bundled,source:'bundled'};
     cacheWrite(`pack-${id}.json`, data);
     return { data, source: 'network' };
   } catch {
     const cached = await cacheRead<Pack>(`pack-${id}.json`);
-    if (isPack(cached, id) && (!bundled||cached.version>=bundled.version)) return { data: cached, source: 'cache' };
+    if (isPack(cached, id)) return { data: cached, source: 'cache' };
     if (Object.prototype.hasOwnProperty.call(BUNDLED_PACKS, id)) return { data: BUNDLED_PACKS[id], source: 'bundled' };
     return null;
   }
@@ -199,6 +202,7 @@ export async function downloadPack(id: string, onProgress?: (done: number, total
     const jobs: { get: () => string | undefined; put: (uri: string) => void }[] = [];
     const addPhoto = (p?: Photo) => p && jobs.push({ get: () => photoUri(id, p), put: (u) => (p.src = u) });
     addPhoto(pack.museum.cover);
+    pack.halls.forEach(h=>{if(h.plan)jobs.push({get:()=>photoUri(id,{src:h.plan!}),put:u=>{h.plan=u;}})});
     pack.exhibits.forEach((e) => {
       e.photos.forEach(addPhoto);
       Object.entries(e.audio ?? {}).forEach(([lvl, src]) => {
@@ -290,34 +294,51 @@ export function useCatalog() {
     if (!catalogMemo || Date.now() - catalogFetchedAt > 60_000) reload();
     return () => { catalogListeners.delete(setRes); };
   }, [reload]);
+  useFocusEffect(useCallback(()=>{
+    const refreshIfStale=()=>{if(!catalogMemo||Date.now()-catalogFetchedAt>60_000)reload();};
+    refreshIfStale();
+    const subscription=AppState.addEventListener('change',state=>{if(state==='active')refreshIfStale();});
+    return ()=>subscription.remove();
+  },[reload]));
   return { catalog: res?.data ?? null, source: res?.source, reload };
 }
 
 type PackResult = { data: Pack; source: Source } | null;
-const packMemo = new Map<string, PackResult>();
+type PackEntry={res:NonNullable<PackResult>;fetchedAt:number};
+const packMemo = new Map<string, PackEntry>();
+const PACK_TTL=30_000;
 
 export function usePack(id?: string) {
-  const [snapshot, setSnapshot] = useState<{ id?: string; res?: PackResult; loading: boolean }>({ id, res: id ? packMemo.get(id) : undefined, loading: !!id && !packMemo.has(id) });
+  const [snapshot, setSnapshot] = useState<{ id?: string; res?: PackResult; loading: boolean }>({ id, res: id ? packMemo.get(id)?.res : undefined, loading: !!id && !packMemo.has(id) });
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => {
     if (id) packMemo.delete(id);
     setAttempt((n) => n + 1);
   }, [id]);
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!id) { setSnapshot({ id, loading: false }); return; }
-    const cached = packMemo.get(id);
-    if (cached) { setSnapshot({ id, res: cached, loading: false }); return; }
     let active = true;
-    setSnapshot({ id, loading: true });
-    loadPack(id).then((r) => {
-      if (!active) return;
-      packMemo.set(id, r);
-      setSnapshot({ id, res: r, loading: false });
-    }).catch(() => {
-      if (active) setSnapshot({ id, res: null, loading: false });
-    });
-    return () => { active = false; };
-  }, [id, attempt]);
+    let loading=false;
+    const update=()=>{
+      if(!active||loading)return;
+      const cached=packMemo.get(id);
+      if(cached){
+        setSnapshot({id,res:cached.res,loading:false});
+        if(Date.now()-cached.fetchedAt<PACK_TTL)return;
+      }else setSnapshot(old=>old.id===id&&old.res?old:{id,loading:true});
+      loading=true;
+      void loadPack(id).then(r=>{
+        if(!active)return;
+        if(r)packMemo.set(id,{res:r,fetchedAt:Date.now()});
+        else packMemo.delete(id);
+        setSnapshot({id,res:r,loading:false});
+      }).catch(()=>{if(active)setSnapshot({id,res:cached?.res??null,loading:false});})
+        .finally(()=>{loading=false;});
+    };
+    update();
+    const subscription=AppState.addEventListener('change',state=>{if(state==='active')update();});
+    return ()=>{active=false;subscription.remove();};
+  }, [id, attempt]));
   const res = snapshot.id === id ? snapshot.res : undefined;
   return { pack: res?.data ?? null, source: res?.source, loading: snapshot.id === id ? snapshot.loading : !!id, reload };
 }

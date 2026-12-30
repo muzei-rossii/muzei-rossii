@@ -2,6 +2,7 @@ import React,{useState} from 'react';
 import {Pressable,View} from 'react-native';
 import {Btn,Card,T} from './ui';
 import {useBackendReady} from '@/lib/backend';
+import {SITE_URL} from '@/lib/content';
 import {useColors,useStore} from '@/lib/store';
 
 const reasons=['Понятный рассказ','Удобный маршрут','Проблема со звуком','Трудно найти предмет','Слишком длинно'];
@@ -16,7 +17,7 @@ export function TourRating({mid,tour}:{mid:string;tour:string}){
    if(!online){change('Сохранено на устройстве');return}
    wait(true);
    try{
-     const r=await fetch('/api/rating',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,mid,tour,rating,reason})});
+     const r=await fetch(SITE_URL+'/api/rating',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,mid,tour,rating,reason})});
      if(!r.ok||!(await r.json()).ok)throw Error();
      change('Спасибо! Оценка передана музею.');
    }catch{change('Оценка осталась на устройстве. Повторите отправку.')}

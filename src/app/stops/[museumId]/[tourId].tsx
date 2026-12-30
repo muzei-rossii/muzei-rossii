@@ -48,7 +48,7 @@ export default function Stops() {
           const fg = state === 'now' ? c.onAccent : c.text;
           return (
             <Pressable
-              key={sid}
+              key={sid+'-'+n}
               accessibilityRole="button"
               accessibilityState={{selected:state==='now',disabled:isPreview}}
               onPress={isPreview?undefined:()=>open(n)} disabled={isPreview}

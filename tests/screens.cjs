@@ -23,12 +23,19 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  const saved=await api('/api/museum/tv/draft','PUT',draft);
  await api('/api/museum/tv/publish','POST',{revision:saved.revision});
  const published=await api('/content/museums/tv/pack.json');if(published.museum.access!=='Тестовое условие пропуска')throw Error('Test fixture was not published');
+ // A second museum must not disappear if the bundled pilot is newer than one catalog row.
+ await api('/api/museums','POST',{id:'qa-new',name:'Новый музей для проверки',city:'Москва',address:'Тестовый адрес',lat:55,lon:37});
+ const second=await api('/api/museum/qa-new/draft');
+ second.pack.exhibits=[{id:'one',title:'Новый экспонат',photos:[],text:{short:'Тестовый рассказ'}}];
+ const secondSaved=await api('/api/museum/qa-new/draft','PUT',second);
+ await api('/api/museum/qa-new/publish','POST',{revision:secondSaved.revision});
  fs.mkdirSync('screens',{recursive:true});
  for(const [width,height,colorScheme] of [[320,680,'light'],[390,844,'dark'],[768,1024,'light'],[1366,800,'light']]){
  const p=await browser.newPage({viewport:{width,height},colorScheme});
  p.setDefaultTimeout(5000);
  await p.addInitScript(theme=>{if(window===window.top){const key='test-museum/state/v2';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),theme,...(location.pathname==='/collection/passport'?{journal:[{mid:'tv',kind:'visit',title:'Посещение',date:'26.12.2026'}]}:{})}))}},colorScheme);
  const errors=[];
+ await p.route('**/content/catalog.json?*',async route=>{const response=await route.fetch();const data=await response.json();const pilot=data.museums.find(m=>m.id==='tv');if(pilot)pilot.packVersion=1;await route.fulfill({response,json:data});});
  p.on('pageerror',e=>errors.push(e.message));
  for(const route of ['welcome','camera','support','home','museum/tv','demo','threads/tv','tours/tv','stops/tv/overview','exhibit/tv/101?tour=overview&i=0','exhibitions','museums','map','mine','profile','collection/passport','cabinet/']){
  await p.goto('http://127.0.0.1:8787/'+route,{waitUntil:'domcontentloaded'});
@@ -43,6 +50,7 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.evaluate(()=>document.fonts.ready);
  const name=width+'-'+route.split('?')[0].replaceAll('/','-');
  await p.screenshot({path:'screens/'+name+'.png'});
+ if(route==='museums')await p.getByText('Новый музей для проверки',{exact:true}).first().waitFor();
  if(route==='home')await p.getByRole('button',{name:'Рядом со мной'}).waitFor();
  if(route==='museum/tv'){
   await p.getByText('Информация о музее',{exact:true}).waitFor();
