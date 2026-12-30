@@ -152,3 +152,13 @@ dialog::backdrop{background:#0007}
 .password-toggle[aria-pressed="true"] .eye-slash{display:block}
 .password-toggle:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 #invite-result input{width:100%;margin-bottom:8px}
+
+/* Reliable save and registration states; contained on small mobile screens. */
+.save-alert{flex:1 0 100%;width:100%;border:1px solid #b98f2f;border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--ink);font-size:13px;overflow-wrap:anywhere}
+.save-alert p{font-weight:600;margin-bottom:8px}.save-alert .actions{width:100%;gap:6px}.save-alert .actions:empty{display:none}
+.top .actions:has(> #save-alert[hidden]):not(:has(> button,> span)){display:none}
+.invite-info{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);font-size:14px;overflow-wrap:anywhere}.invite-info.is-error{border-color:#b11c35}
+.invite-info p{margin-bottom:8px}.login-hint{margin:-10px 0 0}.unsaved-dialog p{margin:12px 0 16px}.unsaved-dialog .fields{gap:8px}
+.guide-slots{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:16px}.guide-slot{display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.guide-slot .danger{justify-self:start}
+@media(max-width:760px){.top .actions>.save-alert{max-height:28dvh;overflow:auto}.save-alert .actions{margin:0;padding:0;border:0;display:flex;position:static}.save-alert .actions>button{flex:1 0 45%;font-size:12px}.login form{gap:12px}}
