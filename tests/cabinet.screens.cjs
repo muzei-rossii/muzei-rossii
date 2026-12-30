@@ -25,7 +25,18 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    for(const section of ['platform','museum','exhibits','tours','links','guide','exhibitions','halls','stamps','analytics','staff','history','preview','account','requests','new']){
     await nav(section);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+section);
    }
-   await nav('staff');await page.locator('#invite-form button').click();
+   await nav('staff');await page.locator('#staff').waitFor();
+   assert.equal(await page.locator('#staff').getAttribute('autocomplete'),'off');
+   assert.equal(await page.locator('#f-staff-login').getAttribute('autocomplete'),'off');
+   assert.equal(await page.locator('#f-staff-password').getAttribute('autocomplete'),'new-password');
+   assert.equal(await page.locator('#f-staff-login').inputValue(),'');
+   assert.equal(await page.locator('#f-staff-password').inputValue(),'');
+   await page.fill('#f-staff-login','manual-employee-'+width);
+   await page.fill('#f-staff-password',password);
+   await page.selectOption('#staff select[name="role"]','analyst');
+   await page.locator('#staff button[type=submit], #staff button:not([type])').click();
+   await page.getByText('manual-employee-'+width,{exact:true}).waitFor();
+   await page.locator('#invite-form button').click();
    await page.locator('#invite-result input').waitFor();
    const inviteLink=await page.locator('#invite-result input').inputValue();
    const employee=await browser.newPage({viewport:{width,height},colorScheme});
