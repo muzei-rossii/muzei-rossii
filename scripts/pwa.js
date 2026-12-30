@@ -15,7 +15,7 @@ const register = `<script>
 (function(){
   function offer(label,action){
     const button=document.createElement('button');
-    button.style.cssText='position:fixed;z-index:99999;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:14px 20px;border:0;border-radius:20px;background:#ffda76;color:#191918;font:600 16px system-ui;min-width:220px';
+    button.style.cssText='position:fixed;z-index:99999;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:14px 20px;border:0;border-radius:20px;background:#ffda76;color:#191918;font:600 16px system-ui;min-width:220px';
     button.textContent=label;
     button.onclick=action;
     document.body.appendChild(button);
@@ -40,26 +40,27 @@ const register = `<script>
     registration=reg;
     let offered=false;
     function ready(){
-      if(offered||!reg.waiting||!navigator.serviceWorker.controller)return;
+      if(offered||!reg.waiting||!navigator.serviceWorker.controller||!document.documentElement.dataset.museumReady)return;
       offered=true;
-      const show=()=>{
-        if(!document.documentElement.dataset.museumReady)return;
-        clearInterval(poll);
-        const b=offer('Обновить приложение',refresh);
-        setTimeout(()=>b.remove(),8000);
-      };
-      const poll=setInterval(show,400);
+      offer('Обновить приложение',refresh);
     }
-    function watch(){reg.installing?.addEventListener('statechange',ready);}
+    function watch(){
+      const worker=reg.installing;
+      if(worker)worker.addEventListener('statechange',()=>setTimeout(ready,0));
+      ready();
+    }
     ready();watch();reg.addEventListener('updatefound',watch);
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{});});
+    // Browser event timing varies; periodically check a waiting worker while the app is open.
+    const waitingCheck=setInterval(()=>{ready();if(offered)clearInterval(waitingCheck);},1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden){reg.update().catch(()=>{});ready();}});
+    window.addEventListener('online',()=>reg.update().catch(()=>{}));
   }).catch(console.warn);
 })();
 </script>`;
 const html = fs.readFileSync(index,'utf8').replace('lang="en"','lang="ru"').replace(/(<meta[^>]*name=["']viewport["'][^>]*content=["'])([^"']*)(["'][^>]*>)/i,(all,start,content,end)=>content.includes('viewport-fit')?all:start+content+',viewport-fit=cover'+end).replace(/<title>.*?<\/title>/i,'').replace('</head>','<title>'+name+'</title>'+tags+register+'</head>');
 fs.writeFileSync(index,html);
 fs.writeFileSync(path.join(dir,'404.html'),html);
-function walk(folder, prefix='') {return fs.readdirSync(folder,{withFileTypes:true}).flatMap(e=> e.isDirectory()? (e.name==='content'?[]:walk(path.join(folder,e.name),prefix+e.name+'/')) : (/\.(map|txt)$/.test(e.name)||e.name==='sw.js'?[]:[prefix+e.name]));}
+function walk(folder, prefix='') {return fs.readdirSync(folder,{withFileTypes:true}).flatMap(e=> e.isDirectory()? (e.name==='content'?[]:walk(path.join(folder,e.name),prefix+e.name+'/')) : (/\.(map|txt)$/.test(e.name)||['sw.js','version.json'].includes(e.name)?[]:[prefix+e.name]));}
 fs.writeFileSync(path.join(dir,'_headers'), '/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n  Strict-Transport-Security: max-age=31536000\n  Content-Security-Policy: object-src \'none\'; base-uri \'self\'; form-action \'self\'; frame-ancestors \'none\'\n  Permissions-Policy: camera=(self), geolocation=(self), microphone=()\n/sw.js\n  Cache-Control: no-cache\n');
 fs.writeFileSync(path.join(dir,'_redirects'),'/* /index.html 200\n');
 const assets=walk(dir).filter(f=>!['_headers','_redirects'].includes(f)).sort();
@@ -88,7 +89,7 @@ self.addEventListener('activate', e=>e.waitUntil((async()=>{for(const k of await
 self.addEventListener('fetch', e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.origin!==self.location.origin||!u.pathname.startsWith(ROOT))return;
-  if(u.pathname===ROOT+'cabinet'||u.pathname.startsWith(ROOT+'content/')||u.pathname.startsWith(ROOT+'api/')||u.pathname.startsWith(ROOT+'cabinet/'))return;
+  if(u.pathname===ROOT+'version.json'||u.pathname===ROOT+'cabinet'||u.pathname.startsWith(ROOT+'content/')||u.pathname.startsWith(ROOT+'api/')||u.pathname.startsWith(ROOT+'cabinet/'))return;
   if(e.request.mode==='navigate'){e.respondWith(caches.open(CACHE).then(async c=>(await c.match(ROOT+'index.html'))||fetch(e.request)));return;}
   if(u.pathname.startsWith(ROOT+'voice/')&&e.request.headers.has('range')){
     e.respondWith((async()=>{
@@ -104,5 +105,6 @@ self.addEventListener('fetch', e=>{
 });
 `;
 fs.writeFileSync(path.join(dir,'sw.js'),sw);
+fs.writeFileSync(path.join(dir,'version.json'),JSON.stringify({name,version:require('../app.json').expo.version,channel:process.env.MUSEUM_CHANNEL||'test',build:cache,commit:process.env.GITHUB_SHA||null},null,2));
 console.log('PWA',name,cache,assets.length,'assets');
 
