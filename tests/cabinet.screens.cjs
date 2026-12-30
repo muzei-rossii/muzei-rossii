@@ -15,7 +15,11 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
   for(const [width,height,colorScheme] of [[390,844,'dark'],[1366,900,'light']]){
    const page=await browser.newPage({viewport:{width,height},colorScheme});
    page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+   await page.route('**/api/me',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Временная ошибка'})}));
    await page.goto(base+'/cabinet/');
+   await page.getByText('Не удалось подключиться',{exact:true}).waitFor();
+   await page.unroute('**/api/me');
+   await page.getByRole('button',{name:'Повторить подключение'}).click();
    await page.fill('#f-login','admin');await page.fill('#f-password',password);
    await page.getByRole('button',{name:'Показать пароль'}).click();assert.equal(await page.locator('#f-password').getAttribute('type'),'text');
    await page.getByRole('button',{name:'Скрыть пароль'}).click();assert.equal(await page.locator('#f-password').getAttribute('type'),'password');
@@ -55,6 +59,11 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
     await employee.locator('#login button[type=submit]').click();await employee.waitForSelector('#panel .card');
     assert.equal(await employee.locator('[data-section="staff"]').count(),0);
     assert.equal(await employee.locator('[data-section="analytics"]').count(),1);
+    // Analysts can read their role/help without loading an editable draft.
+    if(await employee.locator('#nav-toggle').isVisible()&&!(await employee.locator('#cabinet-nav').isVisible()))await employee.click('#nav-toggle');
+    await employee.locator('[data-section="help"]').click();
+    await employee.getByText('Права доступа',{exact:true}).waitFor();
+    assert.ok((await employee.locator('#panel').innerText()).includes('Аналитик'));
    }finally{await employee.close()}
    const save=async()=>{await page.click('[data-action="save"]');await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Черновик сохранён'&&document.querySelector('#draft-state').textContent==='Черновик сохранён')};
    for(const testWidth of [320,768,1024,1920,2560,3840]){
