@@ -51,12 +51,12 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    const employee=await browser.newPage({viewport:{width,height},colorScheme});
    try{
     await employee.goto(inviteLink);await employee.waitForSelector('#register');
+    await employee.locator('#invite-info').filter({hasText:'Аналитик'}).waitFor();
     assert.equal(new URL(employee.url()).hash,'');
     await employee.fill('#f-login','browser-employee-'+width);
     await employee.fill('#f-new-password',password);await employee.fill('#f-repeat-password',password);
-    await employee.locator('#register button[type=submit]').click();await employee.waitForSelector('#login');
-    await employee.fill('#f-login','browser-employee-'+width);await employee.fill('#f-password',password);
-    await employee.locator('#login button[type=submit]').click();await employee.waitForSelector('#panel .card');
+    await employee.locator('#register button[type=submit]').click();await employee.waitForSelector('#panel .card');
+    assert.equal((await (await employee.request.get(base+'/api/me')).json()).login,'browser-employee-'+width);
     assert.equal(await employee.locator('[data-section="staff"]').count(),0);
     assert.equal(await employee.locator('[data-section="analytics"]').count(),1);
     // Analysts can read their role/help without loading an editable draft.
@@ -90,8 +90,34 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
     await page.click('[data-action="save"]');await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Временная ошибка сохранения'&&!document.querySelector('#root').inert);
     assert.equal(await page.locator('#f-access').inputValue(),'Проверка пропускного режима '+width);
     await page.unroute('**/api/museum/tv/draft');
+    await page.reload();await page.locator('#save-alert').filter({hasText:'Восстановлены изменения'}).waitFor();
+    await nav('museum');assert.equal(await page.locator('#f-access').inputValue(),'Проверка пропускного режима '+width);
    }
    await save();
+   if(width===390){
+    assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('museum-cabinet/recovery/v1/')).length),0);
+    // A real concurrent update must not overwrite the other editor. Download the local copy, then load the current draft.
+    await page.fill('#f-access','Несохранённая локальная версия');
+    const remote=await (await page.request.get(base+'/api/museum/tv/draft')).json();remote.pack.museum.access='Правка другого сотрудника';
+    const remoteSave=await page.request.put(base+'/api/museum/tv/draft',{data:remote});assert.equal(remoteSave.status(),200);
+    await page.click('[data-action="save"]');await page.locator('#save-alert').filter({hasText:'На сервере уже другая версия'}).waitFor();
+    const download=page.waitForEvent('download');await page.locator('[data-action="recovery-download"]').click();const downloaded=await download;
+    const local=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'));assert.equal(local.pack.museum.access,'Несохранённая локальная версия');
+    await page.locator('[data-action="recovery-reload"]').click();await page.waitForSelector('#panel .stats');await nav('museum');
+    assert.equal(await page.locator('#f-access').inputValue(),'Правка другого сотрудника');
+    // Navigation gives a meaningful choice rather than throwing away a filled form.
+    await page.fill('#f-access','Сохранение перед переходом');
+    if(await page.locator('#nav-toggle').isVisible()&&!(await page.locator('#cabinet-nav').isVisible()))await page.click('#nav-toggle');
+    await page.locator('#cabinet-nav [data-section="exhibits"]').click();await page.locator('dialog.unsaved-dialog').waitFor();
+    await page.locator('[data-choice="stay"]').click();assert.equal(await page.locator('#f-access').inputValue(),'Сохранение перед переходом');
+    await page.locator('#cabinet-nav [data-section="exhibits"]').click();await page.locator('[data-choice="save"]').click();
+    await page.waitForSelector('#filter');assert.equal((await (await page.request.get(base+'/api/museum/tv/draft')).json()).pack.museum.access,'Сохранение перед переходом');
+    // Guide dates are editable and survive a server reload.
+    await nav('guide');await page.locator('#guide-slot-add').click();const slot=page.locator('.guide-slot').last();
+    await slot.locator('input[type=date]').fill('2027-01-15');await slot.locator('input[type=time]').fill('10:30');await slot.locator('input[id^=f-slot-title]').fill('Тестовая экскурсия');
+    await page.locator('#guide button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#draft-state').textContent==='Черновик сохранён'&&!document.querySelector('#root').inert);
+    const guide=(await (await page.request.get(base+'/api/museum/tv/draft')).json()).pack.guide;assert.ok(guide.slots.some(s=>s.date==='15.01.2027'&&s.time==='10:30'&&s.title==='Тестовая экскурсия'));
+   }
    await nav('exhibits');
    if(width===390){
     for(const [csv,reason] of [['id;title;short;title\nx;X;Y;Z','заголовки'],['id;title;short\nx;X;Y;Z','ожидается 3'],['id;title;short\nx;X','ожидается 3']]){
@@ -133,7 +159,8 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    await nav('preview');await page.selectOption('#f-preview-exhibit',id);assert.equal(await page.locator('#exhibit-preview img').count(),width===1366?100:2);
    await page.screenshot({path:'screens/cabinet-'+width+'-preview.png',fullPage:width!==1366});
    await page.click('[data-action="publish"]');await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Опубликовано в каталоге');
-   const pack=await (await fetch(base+'/content/museums/tv/pack.json')).json();assert.ok(pack.exhibits.some(e=>e.id===id));assert.equal(pack.museum.access,'Проверка пропускного режима '+width);
+   const pack=await (await fetch(base+'/content/museums/tv/pack.json')).json();assert.ok(pack.exhibits.some(e=>e.id===id));assert.equal(pack.museum.access,width===390?'Сохранение перед переходом':'Проверка пропускного режима '+width);
+   if(width===390)assert.ok(pack.guide.slots.some(s=>s.date==='15.01.2027'&&s.time==='10:30'&&s.title==='Тестовая экскурсия'));
    await nav('stamps');await page.selectOption('#f-qr-exhibit',id);await page.click('[data-action="qr"]');await page.waitForSelector('#qr-result a[download]');
    if(width===390){await page.click('[data-action="qr-batch"]');await page.waitForSelector('#qr-print-sheet .qr-label');assert.ok(await page.locator('#qr-print-sheet .qr-label').count()>=4);}
 
