@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "commit": "7088712712e90e04e4fe85c02ba163b7a046d7f6",
-  "previous": "5b30330ec0e14a866664bc375548f48e03c3b904",
-  "run": 52792501010,
+  "commit": "0a602dcbd0b12c4ca529e7baf40f028a27f615e8",
+  "previous": "7088712712e90e04e4fe85c02ba163b7a046d7f6",
+  "run": 52837215498,
   "backendCompatible": true,
   "files": {
-    "cabinet/app.js": "9af263bffd9954f29c1cfb581c41b4040e28843b0dd7110eb3c4366daf723388",
+    "cabinet/app.js": "0ad4977043444c53c95aac06f14ad1a812fcba5214b787e4e2839d5e7e8022d8",
     "cabinet/index.html": "886a6d000eeca39f02de725ca231165c459d7abc8e4257e66c796655360fedb9",
-    "cabinet/style.css": "f67cdb38d6ba8bc46bce0fe050da8206dc43e98141f6a1140190d58084ef50f4",
-    "cabinet/server.cjs": "edd11be75ac760b7bf852343d45367fbc2872aa1223dbdeb250d12993975b322"
+    "cabinet/style.css": "e3b3c48e5dbf793d3c940754e9a0d9ebfba70d446a80a8cfab8b5e0c2107b17b",
+    "cabinet/server.cjs": "d994703b8d49d6464379765e9fbc4591737ec2f83730e77b39e1ea62200985e8"
   },
   "compatibility": {
     "package.json": "f35af0eda5bae7dfd965ad7c786f4deb04289d5c705e13ffa4af769e1fc7a4ca",
