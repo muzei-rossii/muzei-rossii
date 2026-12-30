@@ -22,10 +22,11 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    await page.locator('#login button[type=submit]').click();
    await page.waitForSelector('#panel .stats');
    const nav=async section=>{if(await page.locator('#nav-toggle').isVisible()&&!(await page.locator('#cabinet-nav').isVisible()))await page.click('#nav-toggle');await page.locator('#cabinet-nav [data-section="'+section+'"]').click();await page.waitForSelector('#panel .card')};
-   for(const section of ['platform','museum','exhibits','tours','links','guide','exhibitions','halls','stamps','analytics','staff','history','preview','account','requests','new']){
+   for(const section of ['platform','museum','exhibits','tours','links','guide','exhibitions','halls','stamps','analytics','staff','history','preview','account','help','requests','new']){
     await nav(section);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+section);
    }
    await nav('staff');await page.locator('#staff').waitFor();
+   assert.equal(await page.locator('.top [data-action="publish"],.top [data-action="save"]').count(),0);
    assert.equal(await page.locator('#staff').getAttribute('autocomplete'),'off');
    assert.equal(await page.locator('#f-staff-login').getAttribute('autocomplete'),'off');
    assert.equal(await page.locator('#f-staff-password').getAttribute('autocomplete'),'new-password');
@@ -36,6 +37,10 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    assert.equal(await page.locator('#staff select[name="role"]').inputValue(),'analyst');
    await page.locator('#staff button[type=submit], #staff button:not([type])').click();
    await page.getByText('manual-employee-'+width,{exact:true}).waitFor();
+   await page.locator('[data-role-change="manual-employee-'+width+'"]').click();
+   await page.locator('#f-change-role').selectOption('editor');await page.locator('dialog button[type=submit]').click();
+   await page.locator('[data-role-change="manual-employee-'+width+'"][data-current-role="editor"]').waitFor();
+   assert.equal(await page.getByText('Журнал доступа сотрудников').count(),1);
    await page.locator('#invite-form button').click();
    await page.locator('#invite-result input').waitFor();
    const inviteLink=await page.locator('#invite-result input').inputValue();
