@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "commit": "b936adc03ff41c0dce1a8eda526716a35f571bd2",
-  "previous": null,
-  "run": 52736483534,
+  "commit": "012733cca4f892f31a65836b38fed486c6f171ea",
+  "previous": "b936adc03ff41c0dce1a8eda526716a35f571bd2",
+  "run": 52739797157,
   "backendCompatible": false,
   "files": {
-    "cabinet/app.js": "a1cacd8e5d3e22ec7a1b53b2af7235914800d7c01b56f262bdf8880c6370506c",
+    "cabinet/app.js": "a76ba54ecce327da424264d7c9c480f64ae1682f989bb277fb41b5e4e6ba0c75",
     "cabinet/index.html": "1b515f1adc4b0d2e0589ac0e0eda6db882c04ff4eeb7c598726f0b0a6598eeb6",
     "cabinet/style.css": "f67cdb38d6ba8bc46bce0fe050da8206dc43e98141f6a1140190d58084ef50f4",
     "cabinet/server.cjs": "e3b810ebba884a115512067e7fe3eeaf83d5a85ca8bfa1aa24702092d97eb39a"
