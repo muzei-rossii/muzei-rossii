@@ -1,0 +1,19 @@
+'use strict';
+const test=require('node:test'), assert=require('node:assert/strict'),http=require('node:http');
+const {validateConfig,createHandler,page}=require('../ops/preview/version-portal.cjs');
+const config=()=>validateConfig({origin:'https://dev.example.test',owners:['roman'],developers:['friend'],updateSocket:'/run/museum-updates/queue.sock',versions:{release:{ownerUrl:'https://main.example.test/cabinet/',developerUrl:'https://demo.example.test/cabinet/',updateEnabled:true},a:{ownerUrl:'https://a.example.test/cabinet/',developerUrl:'https://a.example.test/cabinet/',updateEnabled:true},b:{ownerUrl:'https://b.example.test/cabinet/',developerUrl:'https://b.example.test/cabinet/',updateEnabled:true}}});
+test('owner sees all update forms, developer only B and never production link',()=>{
+ const c=config();assert.equal((page(c,'owner').match(/<form /g)||[]).length,3);const p=page(c,'developer');assert.equal((p.match(/<form /g)||[]).length,1);assert.match(p,/\/update\/b/);assert.doesNotMatch(p,/main\.example/);assert.match(p,/demo\.example/);
+});
+test('rejects shared origins between versions and same live and demo origin',()=>{
+ assert.throws(()=>validateConfig({origin:'https://dev.example.test',owners:['roman'],developers:['friend'],versions:{release:{ownerUrl:'https://same.example.test',developerUrl:'https://same.example.test'}}}));
+ assert.throws(()=>validateConfig({origin:'https://dev.example.test',owners:['roman'],developers:['friend'],versions:{a:{ownerUrl:'https://same.example.test'},b:{ownerUrl:'https://same.example.test'}}}));
+});
+test('server ACL, origin check and enqueue',async()=>{
+ const queued=[];const s=http.createServer(createHandler(config(),async(...args)=>queued.push(args)));
+ await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve));
+ const base='http://127.0.0.1:'+s.address().port;
+ const call=(path,user,origin='https://dev.example.test')=>fetch(base+path,{method:path==='/'?'GET':'POST',headers:{'x-museum-user':user,origin}});
+ try {assert.equal((await call('/','unknown')).status,403);assert.equal((await call('/update/a','friend')).status,403);assert.equal((await call('/update/release','friend')).status,403);assert.equal((await call('/update/b','friend','https://bad.example')).status,403);assert.equal((await call('/update/b','friend')).status,202);assert.equal((await call('/update/a','roman')).status,202);assert.equal((await call('/update/release','roman')).status,202);assert.deepEqual(queued.map(q=>q.slice(1)),[['b','friend'],['a','roman'],['release','roman']]);}
+ finally {await new Promise(resolve=>s.close(resolve));}
+});
