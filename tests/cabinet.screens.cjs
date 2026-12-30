@@ -16,12 +16,30 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    const page=await browser.newPage({viewport:{width,height},colorScheme});
    page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
    await page.goto(base+'/cabinet/');
-   await page.fill('#f-login','admin');await page.fill('#f-password',password);await page.click('#login button');
+   await page.fill('#f-login','admin');await page.fill('#f-password',password);
+   await page.getByRole('button',{name:'Показать пароль'}).click();assert.equal(await page.locator('#f-password').getAttribute('type'),'text');
+   await page.getByRole('button',{name:'Скрыть пароль'}).click();assert.equal(await page.locator('#f-password').getAttribute('type'),'password');
+   await page.locator('#login button[type=submit]').click();
    await page.waitForSelector('#panel .stats');
    const nav=async section=>{if(await page.locator('#nav-toggle').isVisible()&&!(await page.locator('#cabinet-nav').isVisible()))await page.click('#nav-toggle');await page.locator('#cabinet-nav [data-section="'+section+'"]').click();await page.waitForSelector('#panel .card')};
    for(const section of ['platform','museum','exhibits','tours','links','guide','exhibitions','halls','stamps','analytics','staff','history','preview','account','requests','new']){
     await nav(section);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+' '+section);
    }
+   await nav('staff');await page.locator('#invite-form button').click();
+   await page.locator('#invite-result input').waitFor();
+   const inviteLink=await page.locator('#invite-result input').inputValue();
+   const employee=await browser.newPage({viewport:{width,height},colorScheme});
+   try{
+    await employee.goto(inviteLink);await employee.waitForSelector('#register');
+    assert.equal(new URL(employee.url()).hash,'');
+    await employee.fill('#f-login','browser-employee-'+width);
+    await employee.fill('#f-new-password',password);await employee.fill('#f-repeat-password',password);
+    await employee.locator('#register button[type=submit]').click();await employee.waitForSelector('#login');
+    await employee.fill('#f-login','browser-employee-'+width);await employee.fill('#f-password',password);
+    await employee.locator('#login button[type=submit]').click();await employee.waitForSelector('#panel .card');
+    assert.equal(await employee.locator('[data-section="staff"]').count(),0);
+    assert.equal(await employee.locator('[data-section="analytics"]').count(),1);
+   }finally{await employee.close()}
    const save=async()=>{await page.click('[data-action="save"]');await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Черновик сохранён'&&document.querySelector('#draft-state').textContent==='Черновик сохранён')};
    for(const testWidth of [320,768,1024,1920,2560,3840]){
     await page.setViewportSize({width:testWidth,height:900});await nav('exhibits');
