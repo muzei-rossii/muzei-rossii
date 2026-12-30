@@ -112,6 +112,9 @@ export type PackMuseum = {
   site?: string;
   ticketsUrl?: string;
   phone?: string;
+  price?: string;
+  access?: string;
+  accessibility?: string;
   cover?: Photo;
   note?: string;
 };

@@ -13,6 +13,16 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
    await new Promise(resolve=>setTimeout(resolve,100));
  }
  if(!online)throw Error('Cabinet failed to start');
+ // Publish visiting metadata through the cabinet into the isolated test database.
+ const base='http://127.0.0.1:8787';
+ const login=await fetch(base+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:'admin',password})});
+ if(!login.ok)throw Error('Test fixture login failed: '+login.status);
+ const cookie=login.headers.get('set-cookie').split(';')[0];
+ const api=async(url,method='GET',body)=>{const response=await fetch(base+url,{method,headers:{'Content-Type':'application/json',Cookie:cookie},...(body===undefined?{}:{body:JSON.stringify(body)})});if(!response.ok)throw Error('Test fixture '+url+' '+response.status);return response.json()};
+ const draft=await api('/api/museum/tv/draft');Object.assign(draft.pack.museum,{access:'Тестовое условие пропуска',price:'Тестовая стоимость',accessibility:'Тестовая доступность'});
+ const saved=await api('/api/museum/tv/draft','PUT',draft);
+ await api('/api/museum/tv/publish','POST',{revision:saved.revision});
+ const published=await api('/content/museums/tv/pack.json');if(published.museum.access!=='Тестовое условие пропуска')throw Error('Test fixture was not published');
  fs.mkdirSync('screens',{recursive:true});
  for(const [width,height,colorScheme] of [[320,680,'light'],[390,844,'dark'],[768,1024,'light'],[1366,800,'light']]){
  const p=await browser.newPage({viewport:{width,height},colorScheme});
@@ -33,6 +43,13 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  await p.evaluate(()=>document.fonts.ready);
  const name=width+'-'+route.split('?')[0].replaceAll('/','-');
  await p.screenshot({path:'screens/'+name+'.png'});
+ if(route==='home')await p.getByRole('button',{name:'Рядом со мной'}).waitFor();
+ if(route==='museum/tv'){
+  await p.getByText('Информация о музее',{exact:true}).waitFor();
+  await p.getByText('Тестовое условие пропуска',{exact:true}).waitFor();
+  await p.getByText('Тестовая стоимость',{exact:true}).waitFor();
+  await p.getByText('Тестовая доступность',{exact:true}).waitFor();
+ }
  if(route==='demo'){
   const journal=()=>p.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('test-museum/state/v2')).journal??[]));
   const before=await journal();
