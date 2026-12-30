@@ -19,9 +19,14 @@ import { Catalog, Pack, Photo } from '@/data/types';
 
 import { isCatalog, isPack } from '@/data/validate';
 
-const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin + pagesBase : '';
-export const CONTENT_URL = String(Constants.expoConfig?.extra?.contentUrl || (webOrigin ? webOrigin + '/content' : '')).replace(/\/$/, '');
-export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl || webOrigin || 'https://test-museum-rossii.netlify.app').replace(/\/$/, '');
+const webHost = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : '';
+const webOrigin = webHost ? webHost + pagesBase : '';
+const officialVisitorHosts=['https://muzei-rossii.github.io','https://muzei-rossii.gitverse.site'];
+const backendOrigin='https://ros-muzei.ru';
+// Native and official static distribution use the live public API; local QA stays isolated.
+const defaultSite=(!webOrigin||officialVisitorHosts.includes(webHost))?backendOrigin:webOrigin;
+export const SITE_URL = String(Constants.expoConfig?.extra?.siteUrl || defaultSite).replace(/\/$/, '');
+export const CONTENT_URL = String(Constants.expoConfig?.extra?.contentUrl || SITE_URL+'/content').replace(/\/$/, '');
 
 const BUNDLED_CATALOG: Catalog = require('../../content/catalog.json');
 const BUNDLED_PACKS: Record<string, Pack> = {
@@ -39,7 +44,7 @@ async function fetchJson<T>(url: string, timeoutMs = 6000): Promise<T> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${url}?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl.signal, redirect:'error', credentials: 'same-origin' });
+    const res = await fetch(`${url}?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl.signal, redirect:'error', credentials: 'omit' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw=await res.text();
     if(raw.length>2_000_000)throw new Error('Слишком большой музейный файл');

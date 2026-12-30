@@ -1,6 +1,7 @@
 import { storagePrefix } from './web-base';
 import {restoreState} from './restore-state';
 import {useBackendReady} from './backend';
+import {SITE_URL} from './content';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useColorScheme } from 'react-native';
@@ -91,11 +92,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const prev=old.current;old.current=state;
     if(!backendReady||!prev||!state.shareStatistics||!prev.shareStatistics)return;
     // Anonymous digital activity; no account, location, notes or device ID is transmitted.
-    const root=typeof window!=='undefined'&&window.location?.origin?window.location.origin:'';
-    if(!root)return;
+    const root=SITE_URL;
     const emit=(mid:string,kind:string,item:string)=>{
       const id='ev-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-      void fetch(root+'/api/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,mid,kind,item})}).catch(()=>{});
+      void fetch(root+'/api/event',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,mid,kind,item})}).catch(()=>{});
     };
     for(const entry of state.journal){
       if(entry.kind!=='tour'||prev.journal.includes(entry))continue;
