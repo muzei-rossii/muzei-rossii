@@ -159,7 +159,8 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
    await nav('preview');await page.selectOption('#f-preview-exhibit',id);assert.equal(await page.locator('#exhibit-preview img').count(),width===1366?100:2);
    await page.screenshot({path:'screens/cabinet-'+width+'-preview.png',fullPage:width!==1366});
    await page.click('[data-action="publish"]');await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Опубликовано в каталоге');
-   const pack=await (await fetch(base+'/content/museums/tv/pack.json')).json();assert.ok(pack.exhibits.some(e=>e.id===id));assert.equal(pack.museum.access,'Проверка пропускного режима '+width);
+   const pack=await (await fetch(base+'/content/museums/tv/pack.json')).json();assert.ok(pack.exhibits.some(e=>e.id===id));assert.equal(pack.museum.access,width===390?'Сохранение перед переходом':'Проверка пропускного режима '+width);
+   if(width===390)assert.ok(pack.guide.slots.some(s=>s.date==='15.01.2027'&&s.time==='10:30'&&s.title==='Тестовая экскурсия'));
    await nav('stamps');await page.selectOption('#f-qr-exhibit',id);await page.click('[data-action="qr"]');await page.waitForSelector('#qr-result a[download]');
    if(width===390){await page.click('[data-action="qr-batch"]');await page.waitForSelector('#qr-print-sheet .qr-label');assert.ok(await page.locator('#qr-print-sheet .qr-label').count()>=4);}
 
