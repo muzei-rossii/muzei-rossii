@@ -9,7 +9,8 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  let draft=await (await req('/api/museum/tv/draft')).json();const old=JSON.parse(JSON.stringify(draft.pack));draft.pack.museum.about='Только тестовая запись';
  r=await req('/api/museum/tv/draft','PUT',draft);assert.equal(r.status,200);const revision=(await r.json()).revision;
  assert.equal((await (await req('/content/museums/tv/pack.json')).json()).museum.about,old.museum.about);
- r=await req('/api/museum/tv/draft','PUT',draft);assert.equal(r.status,409);
+ r=await req('/api/museum/tv/draft','PUT',draft);assert.equal(r.status,200);assert.equal((await r.json()).revision,revision);
+ const stale=structuredClone(draft);stale.pack.museum.about='Устаревшая попытка перезаписи';assert.equal((await req('/api/museum/tv/draft','PUT',stale)).status,409);
  r=await req('/api/museum/tv/publish','POST',{revision});assert.equal(r.status,200);
  assert.equal((await (await req('/content/museums/tv/pack.json')).json()).museum.about,'Только тестовая запись');
  r=await req('/api/museum/tv/codes','POST',{});assert.equal(r.status,200);const code=(await r.json()).code;
@@ -154,6 +155,7 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  assert.equal((await req(endpoint,'POST',{role:'platform'})).status,400);
  const invitation=await (await req(endpoint,'POST',{})).json();
  assert.match(invitation.token,/^[a-f0-9]{64}$/);
+ const invitationInfo=await req('/api/invite-info','POST',{token:invitation.token},'');assert.equal(invitationInfo.status,200);const info=await invitationInfo.json();assert.equal(info.role,'analyst');assert.equal(typeof info.museum,'string');assert.ok(info.expires>Date.now());assert.ok(!('token' in info)&&!('mid' in info));
  const listed=await (await req(endpoint)).json();
  assert.ok(listed.every(x=>!('token' in x)&&x.id!==invitation.token));
  const registration={token:invitation.token,login:'self-registered',password:changed,role:'platform',mid:'demo-second'};
@@ -161,6 +163,9 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  const consumed=await Promise.all([req('/api/register','POST',registration,''),req('/api/register','POST',{...registration,login:'second-user'},'')]);
  assert.deepEqual(consumed.map(r=>r.status).sort(),[201,400]);
  if(consumed[1].status===201)registration.login='second-user';
+ const createdResponse=consumed.find(x=>x.status===201),autoCookie=createdResponse.headers.get('set-cookie').split(';')[0];
+ const automatic=await req('/api/me','GET',undefined,autoCookie);assert.equal(automatic.status,200);assert.equal((await automatic.json()).login,registration.login);
+ assert.equal((await req('/api/invite-info','POST',{token:invitation.token},'')).status,400);
  const newAccount=await req('/api/login','POST',registration,'');
  const nc=newAccount.headers.get('set-cookie').split(';')[0];
  assert.deepEqual(await newAccount.json(),{login:registration.login,role:'analyst',mid:'tv'});
@@ -249,7 +254,7 @@ const assert=require('node:assert/strict'),{spawn}=require('node:child_process')
  assert.equal((await req('/api/redeem','POST',{mid:'demo-second',code:freshCode},'')).status,200);
  assert.equal((await req('/api/redeem','POST',{mid:'demo-second',code:freshCode},'')).status,400);
  assert.equal((await req('/api/event','POST',{id:'qa-visit-event',mid:'demo-second',kind:'tour',item:'route1'},'')).status,200);
- assert.equal((await (await req(fresh+'analytics','GET',undefined,fm)).json()).routes.find(x=>x.item==='route1').n,1);
+ const freshAnalytics=await (await req(fresh+'analytics','GET',undefined,fm)).json();assert.equal(freshAnalytics.routes.find(x=>x.item==='route1').n,1);assert.equal(freshAnalytics.routeTitles.route1,'Маршрут');assert.equal(freshAnalytics.exhibitTitles.item1,'Первый экспонат');
  const savedVersion=(await (await req(fresh+'history','GET',undefined,fm)).json()).find(x=>x.action==='publish');
  freshDraft=await (await req(fresh+'draft','GET',undefined,fe)).json();
  freshDraft.pack.exhibits[0].title='Новый черновик';
