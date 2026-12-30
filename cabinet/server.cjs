@@ -29,8 +29,8 @@ const origin=req=>publicOrigin||('http'+(PROXY?'s':'')+'://'+req.headers.host);
 const maxMedia=32_000_000,maxImage=12_000_000;
 const mediaQuota=Number(process.env.MUSEUM_MEDIA_QUOTA_BYTES||2_000_000_000);
 if(!Number.isSafeInteger(mediaQuota)||mediaQuota<maxMedia)throw Error('Invalid MUSEUM_MEDIA_QUOTA_BYTES');
-const newPassword=p=>typeof p==='string'&&p.length>=12&&p.length<=256;
-if(!q('SELECT login FROM users LIMIT 1')){if(!newPassword(pw))throw new Error('Set MUSEUM_ADMIN_PASSWORD (at least 12 characters) before first run.');run('INSERT INTO users VALUES (?,?,?,?)','admin',hash(pw),'platform',null)}
+const newPassword=p=>typeof p==='string'&&p.length>=9&&p.length<=256;
+if(!q('SELECT login FROM users LIMIT 1')){if(!newPassword(pw))throw new Error('Set MUSEUM_ADMIN_PASSWORD (at least 9 characters) before first run.');run('INSERT INTO users VALUES (?,?,?,?)','admin',hash(pw),'platform',null)}
 for(const m of base.museums){const f=path.join(root,'content/museums',m.id,'pack.json');if(fs.existsSync(f)){const p=fs.readFileSync(f,'utf8');run('INSERT OR IGNORE INTO museums(id,draft,published,revision) VALUES(?,?,?,?)',m.id,p,p,JSON.parse(p).version)}}
 function json(res,n,data){res.writeHead(n,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}
 function error(n,m){throw Object.assign(new Error(m),{status:n})}
@@ -107,7 +107,7 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  const u=auth(req);if(!u)error(401,'Войдите');
  const b=await body(req);
  if(typeof b.current!=='string'||b.current.length>256||!valid(b.current,u.hash))error(400,'Неверный текущий пароль');
- if(!newPassword(b.password)||b.password===b.current)error(400,'Новый пароль: 12–256 символов, отличный от прежнего');
+ if(!newPassword(b.password)||b.password===b.current)error(400,'Новый пароль: 9–256 символов, отличный от прежнего');
  db.exec('BEGIN IMMEDIATE');try{run('UPDATE users SET hash=? WHERE login=?',hash(b.password),u.login);run('DELETE FROM sessions WHERE login=?',u.login);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  res.setHeader('Set-Cookie','museum_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'+(PROXY?'; Secure':''));return json(res,200,{ok:true})
  }
@@ -164,13 +164,13 @@ const server=http.createServer({requestTimeout:120000,headersTimeout:15000,maxHe
  if(m==='PATCH'){
  const target=q('SELECT role FROM users WHERE login=? AND mid=?',String(b.login),mid);
  if(!target||target.role==='platform'||u.login===b.login||(target.role==='manager'&&u.role!=='platform'))error(403,'Недостаточно прав');
- if(!newPassword(b.password))error(400,'Пароль: 12–256 символов');
+ if(!newPassword(b.password))error(400,'Пароль: 9–256 символов');
  db.exec('BEGIN IMMEDIATE');try{run('UPDATE users SET hash=? WHERE login=? AND mid=?',hash(b.password),b.login,mid);run('DELETE FROM sessions WHERE login=?',b.login);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  return json(res,200,{ok:true});
  }
  if(m!=='POST')error(405,'Метод недоступен');
  if(b.role==='manager'&&u.role!=='platform')error(403,'Руководителя назначает администратор платформы');
- if(!safeId(b.login)||!['manager','editor','analyst'].includes(b.role)||typeof b.password!=='string'||b.password.length<12||b.password.length>256||q('SELECT login FROM users WHERE login=?',b.login))error(400,'Проверьте логин, роль и пароль (12+ символов)');run('INSERT INTO users VALUES(?,?,?,?)',b.login,hash(b.password),b.role,mid);return json(res,200,{ok:true})}
+ if(!safeId(b.login)||!['manager','editor','analyst'].includes(b.role)||typeof b.password!=='string'||b.password.length<9||b.password.length>256||q('SELECT login FROM users WHERE login=?',b.login))error(400,'Проверьте логин, роль и пароль (9+ символов)');run('INSERT INTO users VALUES(?,?,?,?)',b.login,hash(b.password),b.role,mid);return json(res,200,{ok:true})}
  if(action==='codes'&&m==='POST'){if(!r.published)error(400,'Сначала опубликуйте музей');const code=crypto.randomBytes(16).toString('hex');run('INSERT INTO codes(code,mid,expires) VALUES(?,?,?)',code,mid,Date.now()+600000);const url='/visit/'+mid+'/'+code;return json(res,200,{code,expires:600,url,qr:await QR.toDataURL(origin(req)+url,{width:512,margin:4})})}
  if(action==='media'&&m==='POST'){
  const type=req.headers['content-type'];
