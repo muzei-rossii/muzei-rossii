@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),http=require('node:http'),{execFileSync}=require('node:child_process');
 const {stagePreview,verifyStaged}=require('./preview-bundle.cjs');
 const API='https://api.github.com/repos/muzei-rossii/muzei-rossii', WORKFLOW=469379519;
-const SOURCE='/opt/ros-muzei/source', BASE='/var/lib/museum-preview-pilot';
+const SOURCE='/opt/ros-muzei/deps', BASE='/var/lib/museum-preview-pilot';
 const NODE='/usr/bin/node', SYSTEMD='/usr/bin/systemd-run', CTL='/usr/bin/systemctl';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const run=(file,args,options={})=>execFileSync(file,args,{encoding:'utf8',timeout:120_000,maxBuffer:1024*1024,...options});
