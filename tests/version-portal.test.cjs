@@ -32,3 +32,9 @@ test('queue failure is not reported as a successful update',async()=>{
  assert.equal(r.status,503);assert.match(await r.text(),/Подтверждение очереди не получено/)}
  finally{await new Promise(resolve=>s.close(resolve));}
 });
+
+test('status labels are fetched only for versions the authenticated user may update',async()=>{
+ const seen=[],s=http.createServer(createHandler(config(),async()=>{},async(socket,id,actor)=>{seen.push([id,actor]);return {version:id,state:'running',commit:'a'.repeat(40)}}));
+ await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve));
+ try{const res=await fetch('http://127.0.0.1:'+s.address().port+'/',{headers:{'x-museum-user':'friend'}});const html=await res.text();assert.deepEqual(seen,[['b','friend']]);assert.match(html,/Проверяем и обновляем/);assert.match(html,/<button disabled>Обновить сайт/);assert.doesNotMatch(html,/\/update\/release/)}finally{await new Promise(resolve=>s.close(resolve))}
+});
