@@ -26,7 +26,7 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  // A second museum must not disappear if the bundled pilot is newer than one catalog row.
  await api('/api/museums','POST',{id:'qa-new',name:'Новый музей для проверки',city:'Москва',address:'Тестовый адрес',lat:55,lon:37});
  const second=await api('/api/museum/qa-new/draft');
- second.pack.exhibits=[{id:'one',title:'Новый экспонат',photos:[],text:{short:'Тестовый рассказ'}}];
+ second.pack.exhibits=[{id:'one',title:'Новый экспонат',visitKind:'object',photos:[],text:{short:'Тестовый рассказ'}}];
  const secondSaved=await api('/api/museum/qa-new/draft','PUT',second);
  await api('/api/museum/qa-new/publish','POST',{revision:secondSaved.revision});
  fs.mkdirSync('screens',{recursive:true});
@@ -100,6 +100,17 @@ const server=spawn(process.execPath,['cabinet/server.cjs'],{env:{...process.env,
  const info=await p.evaluate(()=>[document.body.innerText.trim().length,document.documentElement.scrollWidth]);
  console.log(name,...info);
  if(!info[0]||info[1]>width+1)errors.push(name);
+ }
+ if(width===390){
+  // Museum staff may use alphabetic IDs; photo selection must open the exact known exhibit.
+  await p.goto(base+'/find/qa-new',{waitUntil:'domcontentloaded'});
+  await p.getByText('Фото',{exact:true}).first().click();
+  await p.getByText('Фото экспоната',{exact:true}).waitFor();
+  await p.getByText('Выбрать предмет вручную',{exact:true}).click();
+  await p.getByText('Новый экспонат',{exact:true}).first().click();
+  await p.waitForFunction(()=>location.pathname.endsWith('/exhibit/qa-new/one'));
+  await p.goto(base+'/museum/unknown-qa-museum',{waitUntil:'domcontentloaded'});
+  await p.getByText('Музей не найден',{exact:true}).waitFor();
  }
  await p.close();
  if(errors.length){console.error(errors);process.exitCode=1}

@@ -48,7 +48,7 @@ export default function MuseumScreen() {
   const { state, addStamp, set, setDownload, toggleFavorite } = useStore();
   const marked=state.journal.some(j=>j.kind==='visit'&&j.mid===id&&j.date===new Date().toLocaleDateString('ru-RU'));
   const passport=<Card style={{marginVertical:12}}><Row icon={Frame} last title={marked?'Сегодня в паспорте · открыть':'Отметить посещение'} sub="Личная отметка · без подтверждения музеем" onPress={()=>{if(!marked)addStamp(id,'visit','Посещение');router.push('/collection/passport')}}/></Card>;
-  const { catalog, reload: reloadCatalog } = useCatalog();
+  const { catalog, source: catalogSource, reload: reloadCatalog } = useCatalog();
   const { geo } = useGeo(state.useLocation);
   const entry = catalog ? withDistance(catalog.museums, geo).find((m) => m.id === id) : undefined;
   const { pack, source, loading, reload } = usePack(entry?.connected === false ? undefined : id);
@@ -114,13 +114,13 @@ export default function MuseumScreen() {
     );
   }
 
-  /* ----- Нет интернета и музей ещё не открывали ----- */
+  /* ----- Пакет музея недоступен или ссылка устарела ----- */
   if (!pack) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <ScrollViewWithHero hero={hero}>
           
-          <EmptyState icon={WifiOff} title="Нет интернета" text="Этот музей ещё не открывали на телефоне. Он загрузится, когда появится связь." action="Попробовать снова" onAction={reload} />
+          {!entry&&catalogSource==='network'?<EmptyState icon={Info} title="Музей не найден" text="Возможно, ссылка устарела. Выберите музей из актуального списка." action="Все музеи" onAction={()=>router.replace('/museums')} />:<EmptyState icon={WifiOff} title="Не удалось загрузить музей" text="Пакет музея пока недоступен. Проверьте связь и повторите загрузку." action="Попробовать снова" onAction={()=>{reloadCatalog();reload();}} />}
         </ScrollViewWithHero>
         {actions}
       </View>

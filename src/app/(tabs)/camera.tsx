@@ -12,7 +12,7 @@ import { Image, Platform, Pressable, ScrollView, TextInput, View, useWindowDimen
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MuseumCover } from '@/components/museum-cover';
-import { Btn, EmptyState, List, Row, Segmented, T, Thumb, Header, goBack } from '@/components/ui';
+import { Btn, EmptyState, List, Row, Segmented, T, Thumb, Header, goBack, Loading } from '@/components/ui';
 import { SITE_URL, useCatalog, usePack } from '@/lib/content';
 import { exhibitById } from '@/lib/museum';
 import { useColors, useStore } from '@/lib/store';
@@ -34,8 +34,8 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
   const [selectedMuseum,setSelectedMuseum]=useState(contextMuseum??params.museum);
   const contextual=!!contextMuseum||!!params.museum;
   const museumId = scoped?params.museum:contextual?selectedMuseum:state.lastMuseum;
-  const back=()=>{if(router.canGoBack())goBack();else router.replace(contextMuseum?('/museum/'+contextMuseum) as any:'/home');};
-  const { pack } = usePack(museumId);
+  const back=()=>{if(scoped&&museumId){router.dismissTo(`/threads/${museumId}`);return;}if(router.canGoBack())goBack();else{const target=contextMuseum||params.museum;router.replace(target?(`/museum/${target}`) as any:'/home');}};
+  const { pack, loading: packLoading, reload: reloadPack } = usePack(museumId);
   const [mode, setMode] = useState<'num' | 'qr' | 'photo'>(scoped?'photo':'qr');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -89,8 +89,7 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
     const connected = catalog?.museums.filter((m) => m.connected) ?? [];
     return (
       <TopScroll style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{paddingTop:insets.top+12,paddingHorizontal:20,width:'100%',maxWidth:720,alignSelf:'center',gap:12}}>
-        {contextual&&<Header title="Найти экспонат" onBack={back}/>}
-        <Edition title="Найти экспонат" kind="camera"/>
+        {contextual?<Header title="Найти экспонат" onBack={back}/>:<Edition title="Найти экспонат" kind="camera"/>}
         <Btn title="Сканировать QR-код" onPress={() => { setError(''); setMode('qr'); }} />
         <EmptyState icon={ScanQrCode} title="Сначала выберите музей" text="Номера на табличках свои в каждом музее. QR-код на входе в музей откроет его сам." />
         <List>
@@ -106,9 +105,9 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: contextual?0:insets.top + 12,width:'100%',maxWidth:720,alignSelf:'center' }}>
-      {contextual&&<Header title="К музею" onBack={back}/>}
+      {contextual&&<Header title={scoped?"Нити истории":"Найти экспонат"} onBack={back}/>}
       <View style={{ paddingHorizontal: 20 }}>
-        <T v="name" style={{marginVertical:8}}>Найти экспонат</T>
+        {!contextual&&<T v="name" style={{marginVertical:8}}>Найти экспонат</T>}
         <Segmented<'num' | 'qr' | 'photo'>
           items={[
             { id: 'num', title: 'Номер' },
@@ -124,7 +123,10 @@ export default function Camera({contextMuseum}: {contextMuseum?:string} = {}) {
       </View>
 
       {mode === 'photo' && museumId ? (
-        <TopScroll style={{flex:1}} contentContainerStyle={{padding:20,paddingBottom:24}}>{focused&&pack&&<ThreadPhoto museumId={museumId} variant={scoped?'thread':'lookup'} objects={pack.exhibits.filter(isThreadObject)} onCancel={()=>setMode('num')} onSelect={e=>openCode(e.id)}/>}</TopScroll>
+        <TopScroll style={{flex:1}} contentContainerStyle={{padding:20,paddingBottom:24,gap:12}}>
+          {!!error&&<T color={c.danger}>{error}</T>}
+          {packLoading&&!pack?<><Loading/><T color={c.muted}>Загружаем экспонаты музея…</T></>:!pack?<EmptyState icon={ImageIcon} title="Не удалось загрузить экспонаты" text="Проверьте связь и повторите загрузку или попробуйте QR-код." action="Повторить загрузку" onAction={reloadPack}/>:focused&&<ThreadPhoto museumId={museumId} variant={scoped?'thread':'lookup'} objects={pack.exhibits.filter(isThreadObject)} onCancel={()=>{setError('');if(scoped)back();else setMode('num');}} onSelect={e=>openCode(`/e/${museumId}/${e.id}`)}/>}
+        </TopScroll>
       ) : mode === 'num' ? (
         <>
         <TopScroll style={{flex:1}} contentContainerStyle={{paddingHorizontal:20,paddingBottom:16}}>
@@ -179,7 +181,7 @@ function QrPane({ active, onCode }: { active: boolean; onCode: (s: string) => vo
   const lock = useRef(false);
   const [cameraError,setCameraError]=useState('');
   useEffect(()=>{if(!active){lock.current=false;setCameraError('');}},[active]);
-  if (!permission) return null;
+  if (!permission) return <View style={{flex:1,justifyContent:"center",alignItems:"center",gap:12}}><Loading/><T color={c.muted}>Проверяем доступ к камере…</T></View>;
   if (!permission.granted)
     return (
       <TopScroll contentContainerStyle={{padding:20}}>
