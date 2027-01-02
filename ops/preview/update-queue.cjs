@@ -80,6 +80,7 @@ function createQueue(config, {store,resolve=resolveCandidate,run=dispatch,clock=
   const view=j=>j?{id:j.id,version:j.version,state:j.state,updated:j.updated,commit:j.commit||null}:null;
   function enqueue(actor,version) {
     if(!permitted(config,actor,version))return {status:403};
+    if(Object.values(jobs).some(x=>x.state==='interrupted'))return {status:409,job:view(jobs[version])};
     if(pending(jobs[version]?.state))return {status:202,job:view(jobs[version])};
     const old=jobs[version];const j={id:randomUUID(),actor,version,state:'queued',updated:clock(),commit:null};jobs[version]=j;
     try{store.save(jobs)}catch(e){if(old)jobs[version]=old;else delete jobs[version];throw e;}
@@ -87,13 +88,16 @@ function createQueue(config, {store,resolve=resolveCandidate,run=dispatch,clock=
   }
   function status(actor,version){return permitted(config,actor,version)?{status:200,job:view(jobs[version])}:{status:403};}
   async function drain(){
-    if(working)return;working=true;
+    if(working||Object.values(jobs).some(x=>x.state==='interrupted'))return;working=true;
     try {
       for(;;){const j=Object.values(jobs).find(x=>x.state==='queued');if(!j)break;
         // Independent permission check, including after any configuration change/restart.
         j.state='running';j.updated=clock();store.save(jobs);
-        try{if(!permitted(config,j.actor,j.version))throw Error('Access revoked');j.commit=await resolve(j.version);if(!sha(j.commit))throw Error('Invalid resolved commit');store.save(jobs);await run(j.version,j.commit);j.state='succeeded';}catch{j.state='failed';}
+        let dispatched=false;
+        try{if(!permitted(config,j.actor,j.version))throw Error('Access revoked');j.commit=await resolve(j.version);if(!sha(j.commit))throw Error('Invalid resolved commit');store.save(jobs);dispatched=true;await run(j.version,j.commit);j.state='succeeded';}
+        catch(e){j.state=dispatched&&e?.safe!==true?'interrupted':'failed';}
         j.updated=clock();store.save(jobs);
+        if(j.state==='interrupted')break;
       }
     }finally{working=false;}
   }
@@ -123,3 +127,4 @@ if(require.main===module){
   http.createServer({requestTimeout:5000,headersTimeout:3000},handler(queue)).listen('/run/museum-updates/queue.sock');
 }
 module.exports={validateQueueConfig,permitted,resolveCandidate,createQueue,handler,fileStore};
+
