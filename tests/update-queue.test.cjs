@@ -20,12 +20,12 @@ test('duplicate submissions share one job and deployments are serialized',async(
 });
 test('failed checks never call deployment and failed helper is not success',async()=>{
  let calls=0;const q=createQueue(cfg(),{store:memory(),resolve:async v=>{if(v==='a')throw Error('CI');return SHA},run:async()=>{calls++;throw Error('health')}});
- q.enqueue('roman','a');q.enqueue('friend','b');await q.drain();assert.equal(calls,1);assert.equal(q.status('roman','a').job.state,'failed');assert.equal(q.status('friend','b').job.state,'failed');
+ q.enqueue('roman','a');q.enqueue('friend','b');await q.drain();assert.equal(calls,1);assert.equal(q.status('roman','a').job.state,'failed');assert.equal(q.status('friend','b').job.state,'interrupted');assert.equal(q.enqueue('roman','a').status,409);
 });
 test('restart marks unfinished work interrupted rather than silently rerunning',async()=>{
  const store=memory(),q=createQueue(cfg(),{store});const first=q.enqueue('friend','b').job;
  let calls=0;const after=createQueue(cfg(),{store,resolve:async()=>SHA,run:async()=>{calls++}});await after.drain();
- assert.equal(after.status('friend','b').job.state,'interrupted');assert.equal(calls,0);assert.notEqual(after.enqueue('friend','b').job.id,first.id);
+ assert.equal(after.status('friend','b').job.state,'interrupted');assert.equal(calls,0);assert.equal(after.enqueue('friend','b').status,409);assert.equal(after.status('friend','b').job.id,first.id);
 });
 test('requires successful push checks for the exact branch head; stable verifies manifest and main',async()=>{
  const check=(v,run)=>resolveCandidate(v,async url=>url.includes('/branches/')?{commit:{sha:SHA}}:{workflow_runs:[run]});
@@ -41,3 +41,6 @@ test('HTTP denies arbitrary paths, command parameters and unauthorized status; a
  finally{await new Promise(r=>server.close(r))}
 });
 test('file state retained privately',()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'queue-state-'));try{const store=fileStore(temp),q=createQueue(cfg(),{store});q.enqueue('friend','b');assert.equal(fs.statSync(path.join(temp,'state.json')).mode&0o777,0o600);assert.equal(store.load().b.state,'queued')}finally{fs.rmSync(temp,{recursive:true,force:true})}});
+
+
+test('safe verified rollback permits retry while uncertain deployment freezes the queue',async()=>{const store=memory();const q=createQueue(cfg(),{store,resolve:async()=>SHA,run:async()=>{throw Object.assign(Error('rollback confirmed'),{safe:true})}});q.enqueue('friend','b');await q.drain();assert.equal(q.status('friend','b').job.state,'failed');assert.equal(q.enqueue('friend','b').status,202);});
